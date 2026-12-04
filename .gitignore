@@ -4,3 +4,8 @@ node_modules
 .env.*
 !.env.example
 .claude/settings.local.json
+
+# 설계 문서는 로컬에만 둬요 (GitHub에 올리지 않음)
+docs/
+*.html
+!web/index.html
