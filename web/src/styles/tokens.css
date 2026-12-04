@@ -1,0 +1,40 @@
+/* 가안 A "도서 카드" 구조에 sellery 색을 입혔어요.
+   색·글꼴을 바꿀 땐 이 파일만 고쳐요. */
+:root {
+  /* 바탕 */
+  --paper: #e8efda;        /* sellery 바탕색 */
+  --card: #fafbf6;
+  --field: #ffffff;
+  --line: #cfd8c2;
+  --line-strong: #b9c4aa;
+
+  /* 글자 */
+  --ink: #233021;
+  --muted: #5e6b57;
+
+  /* 브랜드 */
+  --brand: #354d33;        /* sellery 진한 초록: 버튼, 선택 */
+  --brand-hover: #283b27;
+  --leaf: #a6bd79;         /* 셀러리 잎 */
+  --leaf-soft: #dce6c8;    /* 선택된 칸 바탕 */
+
+  /* 상태 */
+  --warn: #b0432c;
+  --warn-soft: #f5e1da;
+  --ok: #3b7553;
+  --ok-soft: #ddebe1;
+
+  /* 글꼴 */
+  --f-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+  --f-book: 'Gowun Batang', 'Noto Serif KR', serif;      /* 책 제목 */
+  --f-num: 'IBM Plex Mono', ui-monospace, monospace;      /* 숫자 */
+  --f-brand: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', 'Helvetica Neue', sans-serif;
+
+  /* 모양 */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --tap: 44px;             /* 손가락으로 누르는 최소 크기 */
+  --nav-h: 64px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}

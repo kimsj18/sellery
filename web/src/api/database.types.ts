@@ -1,0 +1,669 @@
+// Supabase에서 뽑은 DB 타입이에요. 직접 고치지 말고, 표를 바꾸면 다시 뽑아요.
+// (Supabase MCP generate_typescript_types, 프로젝트 xbfopwldzmaullpbfhav)
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: '17.1'
+  }
+  public: {
+    Tables: {
+      books: {
+        Row: {
+          author: string | null
+          book_id: number
+          created_at: string
+          isbn: string | null
+          memo: string | null
+          price: number
+          published_on: string | null
+          title: string
+          user_id: number
+        }
+        Insert: {
+          author?: string | null
+          book_id?: never
+          created_at?: string
+          isbn?: string | null
+          memo?: string | null
+          price?: number
+          published_on?: string | null
+          title: string
+          user_id?: number
+        }
+        Update: {
+          author?: string | null
+          book_id?: never
+          created_at?: string
+          isbn?: string | null
+          memo?: string | null
+          price?: number
+          published_on?: string | null
+          title?: string
+          user_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'books_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['user_id']
+          },
+        ]
+      }
+      deliveries: {
+        Row: {
+          book_id: number | null
+          created_at: string
+          deal_type: string
+          delivered_on: string
+          delivery_id: number
+          delivery_type: string
+          goods_id: number | null
+          memo: string | null
+          paid_on: string | null
+          quantity: number
+          shop_id: number
+          supply_rate: number | null
+        }
+        Insert: {
+          book_id?: number | null
+          created_at?: string
+          deal_type: string
+          delivered_on: string
+          delivery_id?: never
+          delivery_type?: string
+          goods_id?: number | null
+          memo?: string | null
+          paid_on?: string | null
+          quantity: number
+          shop_id: number
+          supply_rate?: number | null
+        }
+        Update: {
+          book_id?: number | null
+          created_at?: string
+          deal_type?: string
+          delivered_on?: string
+          delivery_id?: never
+          delivery_type?: string
+          goods_id?: number | null
+          memo?: string | null
+          paid_on?: string | null
+          quantity?: number
+          shop_id?: number
+          supply_rate?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'deliveries_book_id_fkey'
+            columns: ['book_id']
+            isOneToOne: false
+            referencedRelation: 'books'
+            referencedColumns: ['book_id']
+          },
+          {
+            foreignKeyName: 'deliveries_goods_id_fkey'
+            columns: ['goods_id']
+            isOneToOne: false
+            referencedRelation: 'goods'
+            referencedColumns: ['goods_id']
+          },
+          {
+            foreignKeyName: 'deliveries_shop_id_fkey'
+            columns: ['shop_id']
+            isOneToOne: false
+            referencedRelation: 'shops'
+            referencedColumns: ['shop_id']
+          },
+        ]
+      }
+      fair_books: {
+        Row: {
+          book_id: number
+          brought_quantity: number
+          fair_book_id: number
+          fair_id: number
+          sold_quantity: number
+          unit_price: number
+        }
+        Insert: {
+          book_id: number
+          brought_quantity?: number
+          fair_book_id?: never
+          fair_id: number
+          sold_quantity?: number
+          unit_price: number
+        }
+        Update: {
+          book_id?: number
+          brought_quantity?: number
+          fair_book_id?: never
+          fair_id?: number
+          sold_quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fair_books_book_id_fkey'
+            columns: ['book_id']
+            isOneToOne: false
+            referencedRelation: 'books'
+            referencedColumns: ['book_id']
+          },
+          {
+            foreignKeyName: 'fair_books_fair_id_fkey'
+            columns: ['fair_id']
+            isOneToOne: false
+            referencedRelation: 'fairs'
+            referencedColumns: ['fair_id']
+          },
+        ]
+      }
+      fair_goods: {
+        Row: {
+          brought_quantity: number
+          fair_goods_id: number
+          fair_id: number
+          goods_id: number
+          sold_quantity: number
+          unit_price: number
+        }
+        Insert: {
+          brought_quantity?: number
+          fair_goods_id?: never
+          fair_id: number
+          goods_id: number
+          sold_quantity?: number
+          unit_price: number
+        }
+        Update: {
+          brought_quantity?: number
+          fair_goods_id?: never
+          fair_id?: number
+          goods_id?: number
+          sold_quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fair_goods_fair_id_fkey'
+            columns: ['fair_id']
+            isOneToOne: false
+            referencedRelation: 'fairs'
+            referencedColumns: ['fair_id']
+          },
+          {
+            foreignKeyName: 'fair_goods_goods_id_fkey'
+            columns: ['goods_id']
+            isOneToOne: false
+            referencedRelation: 'goods'
+            referencedColumns: ['goods_id']
+          },
+        ]
+      }
+      fairs: {
+        Row: {
+          cost_amount: number
+          created_at: string
+          end_on: string | null
+          fair_id: number
+          memo: string | null
+          name: string
+          place: string | null
+          start_on: string
+          studio_id: number | null
+          user_id: number | null
+        }
+        Insert: {
+          cost_amount?: number
+          created_at?: string
+          end_on?: string | null
+          fair_id?: never
+          memo?: string | null
+          name: string
+          place?: string | null
+          start_on: string
+          studio_id?: number | null
+          user_id?: number | null
+        }
+        Update: {
+          cost_amount?: number
+          created_at?: string
+          end_on?: string | null
+          fair_id?: never
+          memo?: string | null
+          name?: string
+          place?: string | null
+          start_on?: string
+          studio_id?: number | null
+          user_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fairs_studio_id_fkey'
+            columns: ['studio_id']
+            isOneToOne: false
+            referencedRelation: 'studios'
+            referencedColumns: ['studio_id']
+          },
+          {
+            foreignKeyName: 'fairs_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['user_id']
+          },
+        ]
+      }
+      goods: {
+        Row: {
+          cost: number | null
+          created_at: string
+          goods_id: number
+          memo: string | null
+          name: string
+          price: number
+          quantity: number
+          user_id: number
+        }
+        Insert: {
+          cost?: number | null
+          created_at?: string
+          goods_id?: never
+          memo?: string | null
+          name: string
+          price?: number
+          quantity?: number
+          user_id?: number
+        }
+        Update: {
+          cost?: number | null
+          created_at?: string
+          goods_id?: never
+          memo?: string | null
+          name?: string
+          price?: number
+          quantity?: number
+          user_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'goods_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['user_id']
+          },
+        ]
+      }
+      printings: {
+        Row: {
+          book_id: number
+          cost: number | null
+          edition: number
+          memo: string | null
+          printed_on: string | null
+          printing_id: number
+          printing_no: number
+          quantity: number
+          trim_size: string | null
+        }
+        Insert: {
+          book_id: number
+          cost?: number | null
+          edition?: number
+          memo?: string | null
+          printed_on?: string | null
+          printing_id?: never
+          printing_no?: number
+          quantity: number
+          trim_size?: string | null
+        }
+        Update: {
+          book_id?: number
+          cost?: number | null
+          edition?: number
+          memo?: string | null
+          printed_on?: string | null
+          printing_id?: never
+          printing_no?: number
+          quantity?: number
+          trim_size?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'printings_book_id_fkey'
+            columns: ['book_id']
+            isOneToOne: false
+            referencedRelation: 'books'
+            referencedColumns: ['book_id']
+          },
+        ]
+      }
+      settlements: {
+        Row: {
+          amount: number
+          book_id: number | null
+          created_at: string
+          goods_id: number | null
+          memo: string | null
+          paid_on: string | null
+          period_end: string
+          period_start: string
+          settlement_id: number
+          shop_id: number
+          sold_quantity: number
+        }
+        Insert: {
+          amount: number
+          book_id?: number | null
+          created_at?: string
+          goods_id?: number | null
+          memo?: string | null
+          paid_on?: string | null
+          period_end: string
+          period_start: string
+          settlement_id?: never
+          shop_id: number
+          sold_quantity: number
+        }
+        Update: {
+          amount?: number
+          book_id?: number | null
+          created_at?: string
+          goods_id?: number | null
+          memo?: string | null
+          paid_on?: string | null
+          period_end?: string
+          period_start?: string
+          settlement_id?: never
+          shop_id?: number
+          sold_quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'settlements_book_id_fkey'
+            columns: ['book_id']
+            isOneToOne: false
+            referencedRelation: 'books'
+            referencedColumns: ['book_id']
+          },
+          {
+            foreignKeyName: 'settlements_goods_id_fkey'
+            columns: ['goods_id']
+            isOneToOne: false
+            referencedRelation: 'goods'
+            referencedColumns: ['goods_id']
+          },
+          {
+            foreignKeyName: 'settlements_shop_id_fkey'
+            columns: ['shop_id']
+            isOneToOne: false
+            referencedRelation: 'shops'
+            referencedColumns: ['shop_id']
+          },
+        ]
+      }
+      shops: {
+        Row: {
+          created_at: string
+          deal_type: string
+          memo: string | null
+          name: string
+          phone: string | null
+          shop_id: number
+          supply_rate: number | null
+          user_id: number
+        }
+        Insert: {
+          created_at?: string
+          deal_type?: string
+          memo?: string | null
+          name: string
+          phone?: string | null
+          shop_id?: never
+          supply_rate?: number | null
+          user_id?: number
+        }
+        Update: {
+          created_at?: string
+          deal_type?: string
+          memo?: string | null
+          name?: string
+          phone?: string | null
+          shop_id?: never
+          supply_rate?: number | null
+          user_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'shops_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['user_id']
+          },
+        ]
+      }
+      stock_outs: {
+        Row: {
+          book_id: number | null
+          channel: string | null
+          created_at: string
+          goods_id: number | null
+          memo: string | null
+          out_on: string
+          out_type: string
+          quantity: number
+          recipient: string | null
+          stock_out_id: number
+          unit_price: number
+        }
+        Insert: {
+          book_id?: number | null
+          channel?: string | null
+          created_at?: string
+          goods_id?: number | null
+          memo?: string | null
+          out_on: string
+          out_type?: string
+          quantity: number
+          recipient?: string | null
+          stock_out_id?: never
+          unit_price?: number
+        }
+        Update: {
+          book_id?: number | null
+          channel?: string | null
+          created_at?: string
+          goods_id?: number | null
+          memo?: string | null
+          out_on?: string
+          out_type?: string
+          quantity?: number
+          recipient?: string | null
+          stock_out_id?: never
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'stock_outs_book_id_fkey'
+            columns: ['book_id']
+            isOneToOne: false
+            referencedRelation: 'books'
+            referencedColumns: ['book_id']
+          },
+          {
+            foreignKeyName: 'stock_outs_goods_id_fkey'
+            columns: ['goods_id']
+            isOneToOne: false
+            referencedRelation: 'goods'
+            referencedColumns: ['goods_id']
+          },
+        ]
+      }
+      studio_members: {
+        Row: {
+          joined_at: string
+          role: string
+          studio_id: number
+          studio_member_id: number
+          user_id: number
+        }
+        Insert: {
+          joined_at?: string
+          role?: string
+          studio_id: number
+          studio_member_id?: never
+          user_id: number
+        }
+        Update: {
+          joined_at?: string
+          role?: string
+          studio_id?: number
+          studio_member_id?: never
+          user_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'studio_members_studio_id_fkey'
+            columns: ['studio_id']
+            isOneToOne: false
+            referencedRelation: 'studios'
+            referencedColumns: ['studio_id']
+          },
+          {
+            foreignKeyName: 'studio_members_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['user_id']
+          },
+        ]
+      }
+      studios: {
+        Row: {
+          created_at: string
+          memo: string | null
+          name: string
+          studio_id: number
+        }
+        Insert: {
+          created_at?: string
+          memo?: string | null
+          name: string
+          studio_id?: never
+        }
+        Update: {
+          created_at?: string
+          memo?: string | null
+          name?: string
+          studio_id?: never
+        }
+        Relationships: []
+      }
+      users: {
+        Row: {
+          auth_id: string
+          created_at: string
+          nickname: string
+          publisher_name: string | null
+          user_id: number
+        }
+        Insert: {
+          auth_id: string
+          created_at?: string
+          nickname: string
+          publisher_name?: string | null
+          user_id?: never
+        }
+        Update: {
+          auth_id?: string
+          created_at?: string
+          nickname?: string
+          publisher_name?: string | null
+          user_id?: never
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      v_book_stock: {
+        Row: {
+          book_id: number | null
+          fair_sold: number | null
+          printed: number | null
+          shop_in: number | null
+          shop_return: number | null
+          stock: number | null
+          stock_out: number | null
+          title: string | null
+        }
+        Relationships: []
+      }
+      v_goods_stock: {
+        Row: {
+          fair_sold: number | null
+          goods_id: number | null
+          made: number | null
+          name: string | null
+          shop_in: number | null
+          shop_return: number | null
+          stock: number | null
+          stock_out: number | null
+        }
+        Relationships: []
+      }
+      v_shop_stock: {
+        Row: {
+          book_id: number | null
+          cash_in: number | null
+          consign_in: number | null
+          goods_id: number | null
+          item_name: string | null
+          remaining: number | null
+          returned: number | null
+          settled: number | null
+          shop_id: number | null
+          shop_name: string | null
+        }
+        Relationships: []
+      }
+      v_unpaid: {
+        Row: {
+          amount: number | null
+          base_on: string | null
+          book_id: number | null
+          goods_id: number | null
+          item_name: string | null
+          kind: string | null
+          shop_id: number | null
+          shop_name: string | null
+          source_id: number | null
+        }
+        Relationships: []
+      }
+    }
+    Functions: {
+      app_user_id: { Args: Record<PropertyKey, never>; Returns: number }
+      can_see_fair: { Args: { p_fair_id: number }; Returns: boolean }
+      create_studio: { Args: { p_memo?: string; p_name: string }; Returns: number }
+      fair_accepts_owner: { Args: { p_fair_id: number; p_owner_id: number }; Returns: boolean }
+      is_studio_owner: { Args: { p_studio_id: number }; Returns: boolean }
+      my_studio_ids: { Args: Record<PropertyKey, never>; Returns: number[] }
+      my_studio_mate_ids: { Args: Record<PropertyKey, never>; Returns: number[] }
+      owns_book: { Args: { p_book_id: number }; Returns: boolean }
+      owns_goods: { Args: { p_goods_id: number }; Returns: boolean }
+      owns_shop: { Args: { p_shop_id: number }; Returns: boolean }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
