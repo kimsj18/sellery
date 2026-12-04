@@ -9,3 +9,9 @@ node_modules
 docs/
 *.html
 !web/index.html
+
+# AI 도구 설정은 로컬에만 둬요
+.claude/
+.codex/
+.mcp.json
+skills-lock.json
