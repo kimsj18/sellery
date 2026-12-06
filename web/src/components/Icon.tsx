@@ -64,6 +64,20 @@ const PATHS = {
       <path d="M5 20h14" />
     </>
   ),
+  /** 아이폰 공유 버튼 (네모 위로 화살표) */
+  share: (
+    <>
+      <path d="M12 3v12M8 7l4-4 4 4" />
+      <path d="M8 10H6v11h12V10h-2" />
+    </>
+  ),
+  /** 홈 화면에 추가 (네모 안 더하기) */
+  addSquare: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="3" />
+      <path d="M12 8v8M8 12h8" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof PATHS

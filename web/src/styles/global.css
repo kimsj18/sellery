@@ -1168,6 +1168,26 @@ select.input {
   gap: 8px;
 }
 
+/* 아이폰 홈 화면에 추가 안내 */
+.ios-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.ios-steps ol {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.ios-steps svg {
+  display: inline-block;
+  vertical-align: -3px;
+  color: var(--brand);
+}
+
 .logo {
   display: block;
   flex-shrink: 0;
