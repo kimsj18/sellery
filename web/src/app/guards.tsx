@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router'
-import { CeleryMark } from '../components/Logo'
+import { Logo } from '../components/Logo'
 import { useAuth } from '../features/auth/useAuth'
 
 function Splash() {
   return (
     <div className="splash" aria-label="불러오는 중">
-      <CeleryMark size={56} />
+      <Logo height={64} />
     </div>
   )
 }

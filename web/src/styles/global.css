@@ -1160,21 +1160,7 @@ select.input {
 }
 
 /* ─── 또는 ─── */
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: var(--muted);
-  font-size: 13px;
-}
 
-.divider::before,
-.divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
 
 .brand {
   display: flex;
@@ -1182,12 +1168,9 @@ select.input {
   gap: 8px;
 }
 
-.wordmark {
-  font-family: var(--f-brand);
-  font-weight: 700;
-  letter-spacing: -0.03em;
-  color: var(--brand);
-  line-height: 1;
+.logo {
+  display: block;
+  flex-shrink: 0;
 }
 
 .splash {

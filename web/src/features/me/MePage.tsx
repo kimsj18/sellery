@@ -4,7 +4,7 @@ import { signOut } from '../../api/auth'
 import { toAppError } from '../../api/errors'
 import type { LoginProvider } from '../../api/types'
 import { InstallButton } from '../../components/InstallButton'
-import { CeleryMark, Wordmark } from '../../components/Logo'
+import { Logo } from '../../components/Logo'
 import { PageHeader } from '../../components/PageHeader'
 import { useAuth } from '../auth/useAuth'
 
@@ -56,8 +56,7 @@ export function MePage() {
       </button>
 
       <footer style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 24 }}>
-        <CeleryMark size={20} />
-        <Wordmark size={16} />
+        <Logo height={24} />
         <span className="muted num" style={{ fontSize: 12 }}>
           v{__APP_VERSION__}
         </span>

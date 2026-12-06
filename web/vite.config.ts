@@ -27,7 +27,7 @@ export default defineConfig(({ mode }) => {
         registerType: 'prompt',
         includeAssets: ['logo.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
         manifest: {
-          name: 'sellery.',
+          name: 'sellery',
           short_name: 'sellery',
           description: '만들고 파는 사람들을 위한 셀러리',
           lang: 'ko',

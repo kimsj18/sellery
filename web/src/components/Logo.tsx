@@ -1,29 +1,12 @@
-/** 셀러리 아이콘 (public/logo.svg와 같은 그림) */
-export function CeleryMark({ size = 40 }: { size?: number }) {
-  return (
-    <svg aria-hidden="true" width={size} height={size} viewBox="0 0 100 100" fill="none">
-      <path
-        d="M34 92 Q20 62 9 31.5 Q22 31 33 39 Q38 44 40 50 Q38 25 40 12 Q42 8 46 9 Q51 11 53 18 Q56 28 59 44 Q66 30 76 25 Q83 22 89 23.5 Q80 48 59 92 Z"
-        fill="var(--leaf)"
-        stroke="var(--brand)"
-        strokeWidth="5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M21 42 Q30 64 42 88 M48 23 Q47 55 47 88 M75 36 Q64 60 54 87"
-        stroke="var(--brand)"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
+import logoUrl from '../assets/logo-sellery.webp'
 
-/** "sellery." 글자 로고 */
-export function Wordmark({ size = 28 }: { size?: number }) {
-  return (
-    <span className="wordmark" style={{ fontSize: size }}>
-      sellery.
-    </span>
-  )
+/** 로고 그림의 가로:세로 (640 × 277) */
+const RATIO = 640 / 277
+
+/**
+ * sellery 로고 (ll이 셀러리 줄기인 글자 로고).
+ * 2026-12-07 사용자가 준 그림(셀러리로고.png)을 잘라 줄였어요. 앱 아이콘(public/)은 아직 예전 셀러리 그림이에요.
+ */
+export function Logo({ height = 40 }: { height?: number }) {
+  return <img className="logo" src={logoUrl} alt="sellery" height={height} width={Math.round(height * RATIO)} />
 }

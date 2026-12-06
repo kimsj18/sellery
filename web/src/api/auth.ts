@@ -5,11 +5,6 @@ import type { LoginProvider, Profile, SocialProvider } from './types'
 
 export type { Session }
 
-export async function signIn(email: string, password: string): Promise<void> {
-  const { error } = await supabase.auth.signInWithPassword({ email, password })
-  if (error) throw toAppError(error)
-}
-
 /**
  * 카카오·구글 로그인 화면으로 넘어가요. 처음 로그인하면 가입이 돼요.
  * 마치면 /login으로 돌아오고, supabase-js가 주소에서 세션을 꺼내 저장해요.
@@ -37,27 +32,6 @@ export function readLoginRedirectError(): AppError | null {
 /** 주소에 남은 소셜 로그인 에러를 지워요. (새로고침해도 다시 안 뜨게) */
 export function clearLoginRedirectError(): void {
   window.history.replaceState(window.history.state, '', window.location.pathname)
-}
-
-/**
- * 가입해요. 가입하면 DB 트리거가 users 줄을 만들어요(닉네임 포함).
- * 메일 확인을 켜 둔 프로젝트면 세션이 없어서 needsEmailConfirm이 true예요.
- */
-export async function signUp(input: {
-  email: string
-  password: string
-  nickname: string
-}): Promise<{ needsEmailConfirm: boolean }> {
-  const { data, error } = await supabase.auth.signUp({
-    email: input.email,
-    password: input.password,
-    options: {
-      data: { nickname: input.nickname },
-      emailRedirectTo: window.location.origin,
-    },
-  })
-  if (error) throw toAppError(error)
-  return { needsEmailConfirm: !data.session }
 }
 
 export async function signOut(): Promise<void> {

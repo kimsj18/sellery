@@ -1,6 +1,5 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { LoginPage } from '../features/auth/LoginPage'
-import { SignupPage } from '../features/auth/SignupPage'
 import { BookFormPage } from '../features/books/BookFormPage'
 import { BooksPage } from '../features/books/BooksPage'
 import { BringPage } from '../features/fairs/BringPage'
@@ -22,7 +21,8 @@ import { GuestOnly, RequireAuth } from './guards'
 /** 화면 주소 목록 */
 export const router = createBrowserRouter([
   { path: '/login', element: <GuestOnly><LoginPage /></GuestOnly> },
-  { path: '/signup', element: <GuestOnly><SignupPage /></GuestOnly> },
+  // 가입은 카카오·구글 첫 로그인으로 해요. 예전 가입 주소로 오면 로그인으로 보내요.
+  { path: '/signup', element: <Navigate to="/login" replace /> },
   {
     path: '/',
     element: <RequireAuth><AppLayout /></RequireAuth>,

@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { Icon, type IconName } from '../components/Icon'
-import { CeleryMark, Wordmark } from '../components/Logo'
+import { Logo } from '../components/Logo'
 import { useReceivedInvites } from '../features/teams/hooks'
 
 /**
@@ -24,9 +24,8 @@ export function AppLayout() {
   return (
     <div className="app">
       <nav className="nav" aria-label="메뉴">
-        <div className="nav-brand" style={{ alignItems: 'center', gap: 8 }}>
-          <CeleryMark size={30} />
-          <Wordmark size={24} />
+        <div className="nav-brand">
+          <Logo height={44} />
         </div>
         {TABS.map((tab) => (
           <NavLink

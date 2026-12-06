@@ -28,7 +28,6 @@
   --f-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --f-book: 'Gowun Batang', 'Noto Serif KR', serif;      /* 책 제목 */
   --f-num: 'IBM Plex Mono', ui-monospace, monospace;      /* 숫자 */
-  --f-brand: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', 'Helvetica Neue', sans-serif;
 
   /* 모양 */
   --r-sm: 8px;
