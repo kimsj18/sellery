@@ -17,7 +17,7 @@ export function ShopPicker({ value, onChange }: { value: Shop | null; onChange: 
       <div className="field">
         {noShops && !adding && <span className="label">아직 등록한 서점이 없어요. 먼저 서점을 추가해요.</span>}
         <ShopForm
-          onCreated={(shop) => {
+          onSaved={(shop) => {
             onChange(shop)
             setAdding(false)
           }}

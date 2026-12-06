@@ -22,11 +22,24 @@ export function dateLabel(iso: string): string {
   return `${m}월 ${d}일 (${day})`
 }
 
+/** 카드 윗줄용 기간: "2026.12.06" 또는 "2026.12.06 – 12.07" (해가 바뀌면 끝도 연도까지) */
+export function periodDots(start: string, end: string | null): string {
+  if (!end || end === start) return dateDot(start)
+  return `${dateDot(start)} – ${dateDot(end.slice(0, 4) === start.slice(0, 4) ? end.slice(5) : end)}`
+}
+
 /** 기기 시간 기준 오늘 "YYYY-MM-DD" */
 export function today(): string {
   const now = new Date()
   const pad = (v: number) => String(v).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** 시각(timestamptz) → 기기 시간 기준 "YYYY-MM-DD" */
+export function localDate(timestamp: string): string {
+  const d = new Date(timestamp)
+  const pad = (v: number) => String(v).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 
 /** 빈 칸이면 null, 아니면 앞뒤 공백을 뺀 글자 */

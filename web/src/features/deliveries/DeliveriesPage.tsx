@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { toAppError } from '../../api/errors'
 import type { Delivery } from '../../api/types'
 import { Icon } from '../../components/Icon'
+import { DeliveryTabs } from '../../app/SectionTabs'
 import { PageHeader } from '../../components/PageHeader'
 import { DEAL_LABEL, dateLabel, num } from '../../lib/format'
 import { useDeliveries } from './hooks'
@@ -31,6 +32,7 @@ export function DeliveriesPage() {
           </Link>
         }
       />
+      <DeliveryTabs />
 
       {isPending && <p className="muted">불러오는 중…</p>}
       {error && (
@@ -57,29 +59,22 @@ export function DeliveriesPage() {
             </h2>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
               {list.map((d) => (
-                <li
-                  key={d.deliveryId}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    padding: '10px 0',
-                    borderTop: '1px dashed var(--line)',
-                  }}
-                >
-                  <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <span className="book-title" style={{ fontSize: 16 }}>
-                      {d.itemName}
+                <li key={d.deliveryId}>
+                  <Link to={`/deliveries/${d.deliveryId}/edit`} className="row-link">
+                    <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                      <span className="book-title" style={{ fontSize: 16 }}>
+                        {d.itemName}
+                      </span>
+                      <span className="muted" style={{ fontSize: 13 }}>
+                        {d.shopName} · {DEAL_LABEL[d.dealType]}
+                        {d.supplyRate !== null && ` ${d.supplyRate}%`}
+                      </span>
+                    </div>
+                    {d.deliveryType === 'RETURN' && <span className="badge badge-warn">반품</span>}
+                    <span className="num" style={{ fontSize: 16, minWidth: 48, textAlign: 'right' }}>
+                      {num(d.quantity)}부
                     </span>
-                    <span className="muted" style={{ fontSize: 13 }}>
-                      {d.shopName} · {DEAL_LABEL[d.dealType]}
-                      {d.supplyRate !== null && ` ${d.supplyRate}%`}
-                    </span>
-                  </div>
-                  {d.deliveryType === 'RETURN' && <span className="badge badge-warn">반품</span>}
-                  <span className="num" style={{ fontSize: 16, minWidth: 48, textAlign: 'right' }}>
-                    {num(d.quantity)}부
-                  </span>
+                  </Link>
                 </li>
               ))}
             </ul>

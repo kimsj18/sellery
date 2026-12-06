@@ -1,0 +1,127 @@
+import { useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import { toAppError } from '../../api/errors'
+import type { Fair } from '../../api/types'
+import { Field } from '../../components/Field'
+import { PageHeader } from '../../components/PageHeader'
+import { textOrNull, today } from '../../lib/format'
+import { useTeams } from '../teams/hooks'
+import { useCreateFair, useUpdateFair } from './hooks'
+
+/** 혼자 나가는 페어를 고르는 값 */
+const SOLO = 'solo'
+
+/** 페어 만들기 화면 (/fairs/new) */
+export function NewFairPage() {
+  const navigate = useNavigate()
+  return (
+    <div className="page">
+      <PageHeader title="페어 만들기" back="/fairs" />
+      <FairForm onSaved={(fairId) => navigate(`/fairs/${fairId}`, { replace: true })} onCancel={() => navigate('/fairs')} />
+    </div>
+  )
+}
+
+/** 페어 만들기·고치기. fair가 있으면 고치기예요(누구랑 나가는지는 바꾸지 않아요). */
+export function FairForm({
+  fair,
+  onSaved,
+  onCancel,
+}: {
+  fair?: Fair
+  onSaved: (fairId: number) => void
+  onCancel: () => void
+}) {
+  const { data: teams } = useTeams()
+  const createFair = useCreateFair()
+  const updateFair = useUpdateFair()
+  const [name, setName] = useState(fair?.name ?? '')
+  const [startOn, setStartOn] = useState(fair?.startOn ?? today())
+  const [endOn, setEndOn] = useState(fair?.endOn ?? '')
+  const [place, setPlace] = useState(fair?.place ?? '')
+  const [owner, setOwner] = useState(SOLO)
+  const [error, setError] = useState<string | null>(null)
+  const saving = createFair.isPending || updateFair.isPending
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    if (!name.trim()) return setError('페어 이름을 적어 주세요.')
+    if (!startOn) return setError('시작하는 날을 골라 주세요.')
+    if (endOn && endOn < startOn) return setError('끝나는 날이 시작하는 날보다 앞이에요.')
+
+    const input = {
+      name: name.trim(),
+      startOn,
+      endOn: endOn && endOn !== startOn ? endOn : null,
+      place: textOrNull(place),
+    }
+    try {
+      if (fair) {
+        await updateFair.mutateAsync({ fairId: fair.fairId, input })
+        onSaved(fair.fairId)
+      } else {
+        onSaved(await createFair.mutateAsync({ ...input, teamId: owner === SOLO ? null : Number(owner) }))
+      }
+    } catch (err) {
+      setError(toAppError(err).message)
+    }
+  }
+
+  return (
+    <form className="card form" onSubmit={onSubmit}>
+      {fair && <h2 className="section-title">페어 고치기</h2>}
+      <Field label="페어 이름" required>
+        {(id) => (
+          <input
+            id={id}
+            className="input"
+            required
+            maxLength={100}
+            placeholder="언리미티드 에디션, 퍼블리셔스 테이블 등"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        )}
+      </Field>
+      <div className="grid-2">
+        <Field label="시작하는 날" required>
+          {(id) => <input id={id} className="input" type="date" required value={startOn} onChange={(e) => setStartOn(e.target.value)} />}
+        </Field>
+        <Field label="끝나는 날" hint="하루짜리면 비워 둬요">
+          {(id) => <input id={id} className="input" type="date" min={startOn} value={endOn} onChange={(e) => setEndOn(e.target.value)} />}
+        </Field>
+      </div>
+      <Field label="장소">
+        {(id) => <input id={id} className="input" maxLength={200} value={place} onChange={(e) => setPlace(e.target.value)} />}
+      </Field>
+      {!fair && (
+        <Field label="누구랑" hint="팀으로 나가면 팀원 모두가 이 페어를 보고, 각자 책·굿즈를 넣어요. 만든 뒤에는 바꿀 수 없어요.">
+          {(id) => (
+            <select id={id} className="input" value={owner} onChange={(e) => setOwner(e.target.value)}>
+              <option value={SOLO}>혼자</option>
+              {teams?.map((t) => (
+                <option key={t.teamId} value={t.teamId}>
+                  {t.name} (팀원 {t.memberCount}명)
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      )}
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={onCancel}>
+          취소
+        </button>
+        <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={saving}>
+          {saving ? '저장하는 중…' : fair ? '저장' : '페어 만들기'}
+        </button>
+      </div>
+    </form>
+  )
+}

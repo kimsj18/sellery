@@ -23,6 +23,8 @@ export interface BookSummary {
   title: string
   author: string | null
   price: number
+  /** 표지 사진 주소. 없으면 null */
+  coverUrl: string | null
   /** 가장 최근 인쇄. 인쇄 기록이 없으면 null */
   latestPrinting: { edition: number; printingNo: number } | null
   /** 발행부수 = 인쇄 부수 합계 */
@@ -31,24 +33,64 @@ export interface BookSummary {
   stock: number
   /** 서점에 남은 위탁 부수 합계 */
   atShops: number
-  /** 위탁 부수가 남아 있는 서점 수 */
+  /** 현매로 서점에 보낸 부수 합계 */
+  cashIn: number
+  /** 입고한 적이 있는 서점 수 (위탁·현매) */
   shopCount: number
 }
 
-export interface NewBook {
+/** 인쇄 한 번의 정보 */
+export interface PrintingInput {
+  quantity: number
+  cost: number | null
+  printedOn: string | null
+  /** 판형 이름 (A5, 신국판 등). 목록에 없는 크기면 null */
+  trimSize: string | null
+  /** 판형 가로·세로(mm). 둘 다 있거나 둘 다 null */
+  trimWidth: number | null
+  trimHeight: number | null
+}
+
+/** 책 고치기 화면에서 쓰는 책 하나 */
+export interface BookDetail {
+  bookId: number
   title: string
   author: string | null
   isbn: string | null
   price: number
+  /** 출간일 */
+  publishedOn: string | null
+  memo: string | null
+  /** 표지 사진 주소. 없으면 null */
+  coverUrl: string | null
+  /** 첫 인쇄(1판 1쇄). 없으면 null */
+  firstPrinting: (PrintingInput & { printingId: number }) | null
+}
+
+/** 책 등록·고치기 화면에서 받는 값 */
+export interface BookInput {
+  title: string
+  author: string | null
+  isbn: string | null
+  price: number
+  /** 출간일 */
   publishedOn: string | null
   memo: string | null
   /** 첫 인쇄 (1판 1쇄) */
-  printing: {
-    quantity: number
-    cost: number | null
-    printedOn: string | null
-    trimSize: string | null
-  }
+  printing: PrintingInput
+}
+
+export interface NewBook extends BookInput {
+  /** 표지 사진. 저장할 때 줄여서 올려요 */
+  cover: File | null
+}
+
+export interface BookUpdate extends BookInput {
+  bookId: number
+  /** 고칠 인쇄. null이면 1판 1쇄를 새로 만들어요 */
+  printingId: number | null
+  /** 'keep'이면 그대로, File이면 바꾸기, null이면 빼기 */
+  cover: File | null | 'keep'
 }
 
 export interface Shop {
@@ -93,4 +135,158 @@ export interface NewDelivery {
   supplyRate: number | null
   memo: string | null
   items: { bookId: number; quantity: number }[]
+}
+
+/** 입고·반품 한 줄 고치기 */
+export interface DeliveryUpdate {
+  deliveryId: number
+  shopId: number
+  bookId: number
+  deliveryType: DeliveryType
+  dealType: DealType
+  deliveredOn: string
+  quantity: number
+  supplyRate: number | null
+  memo: string | null
+}
+
+// ---------- 굿즈 ----------
+// 화면에서는 사진·이름·가격만 받아요. (goods 표의 수량·제작비·메모 칸은 비워 둬요)
+
+export interface Goods {
+  goodsId: number
+  name: string
+  price: number
+  /** 사진 주소. 없으면 null */
+  photoUrl: string | null
+}
+
+export interface GoodsInput {
+  name: string
+  price: number
+}
+
+export interface NewGoods extends GoodsInput {
+  photo: File | null
+}
+
+export interface GoodsUpdate extends GoodsInput {
+  goodsId: number
+  /** 'keep'이면 사진을 안 건드려요. File은 새 사진, null은 사진 빼기 */
+  photo: File | null | 'keep'
+}
+
+// ---------- 페어 ----------
+
+/** 페어 목록 한 줄 */
+export interface Fair {
+  fairId: number
+  name: string
+  /** "YYYY-MM-DD" */
+  startOn: string
+  /** 하루짜리면 null */
+  endOn: string | null
+  place: string | null
+  /** 팀으로 나가면 팀 ID, 혼자면 null */
+  teamId: number | null
+  teamName: string | null
+  /** 가져가는 책·굿즈 가짓수 */
+  itemCount: number
+}
+
+export type FairItemKind = 'book' | 'goods'
+
+/** 페어에 가져가는 책·굿즈 한 줄 */
+export interface FairItem {
+  kind: FairItemKind
+  /** fair_book_id 또는 fair_goods_id */
+  itemId: number
+  /** book_id 또는 goods_id */
+  refId: number
+  name: string
+  photoUrl: string | null
+  /** 주인(가입자 ID). 팀을 나간 사람의 책처럼 볼 수 없으면 null */
+  ownerUserId: number | null
+  ownerNickname: string
+  brought: number
+  sold: number
+  unitPrice: number
+}
+
+export interface FairDetail extends Fair {
+  memo: string | null
+  items: FairItem[]
+}
+
+export interface FairInput {
+  name: string
+  startOn: string
+  endOn: string | null
+  place: string | null
+}
+
+export interface NewFair extends FairInput {
+  /** 팀으로 나가면 팀 ID, 혼자면 null. 만든 뒤에는 바꾸지 않아요 */
+  teamId: number | null
+}
+
+/** 내 책·굿즈 고르기 화면에서 저장할 것 */
+export interface MyFairItemsSave {
+  fairId: number
+  /** 넣거나 고칠 것 (페어에 이미 있으면 수량·판매가만 고쳐요) */
+  upsert: { kind: FairItemKind; refId: number; brought: number; unitPrice: number }[]
+  /** 뺄 것 (fair_book_id / fair_goods_id) */
+  remove: { kind: FairItemKind; itemId: number }[]
+}
+
+// ---------- 팀 (DB에서는 studios = 작업실) ----------
+
+export type TeamRole = 'OWNER' | 'MEMBER' // 팀장, 팀원
+
+/** 내 팀 목록 한 줄 */
+export interface Team {
+  teamId: number
+  name: string
+  memo: string | null
+  memberCount: number
+  /** 팀장의 가입자 ID. 내 profile.userId와 같으면 내가 팀장이에요 */
+  ownerUserId: number | null
+}
+
+export interface TeamMember {
+  /** studio_member_id. 빼기·나가기에 써요 */
+  memberId: number
+  userId: number
+  nickname: string
+  publisherName: string | null
+  role: TeamRole
+  joinedAt: string
+}
+
+/** 팀 화면: 팀 정보 + 팀원 (팀장이 맨 위) */
+export interface TeamDetail extends Team {
+  members: TeamMember[]
+}
+
+export interface TeamInput {
+  name: string
+  memo: string | null
+}
+
+/** 팀장이 보낸 초대 (상대가 아직 수락·거절 안 함) */
+export interface TeamInvite {
+  inviteId: number
+  email: string
+  createdAt: string
+}
+
+/** 나에게 온 초대 */
+export interface ReceivedInvite {
+  inviteId: number
+  teamId: number
+  teamName: string
+  /** 보낸 사람 닉네임 */
+  invitedBy: string
+  memberCount: number
+  createdAt: string
 }

@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { toAppError } from '../../api/errors'
+import { ItemTabs } from '../../app/SectionTabs'
 import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/PageHeader'
 import { num } from '../../lib/format'
@@ -24,6 +25,7 @@ export function BooksPage() {
           </Link>
         }
       />
+      <ItemTabs />
 
       {isPending && <p className="muted">불러오는 중…</p>}
 

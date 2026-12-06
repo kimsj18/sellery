@@ -1,5 +1,5 @@
 import { supabase } from './client'
-import { check } from './errors'
+import { AppError, check, toAppError } from './errors'
 import type { DealType, NewShop, Shop } from './types'
 
 type ShopRow = {
@@ -45,4 +45,30 @@ export async function createShop(input: NewShop): Promise<Shop> {
       .single(),
   )
   return toShop(row)
+}
+
+export async function updateShop(shopId: number, input: NewShop): Promise<Shop> {
+  const { data, error } = await supabase
+    .from('shops')
+    .update({
+      name: input.name,
+      deal_type: input.dealType,
+      supply_rate: input.supplyRate,
+      phone: input.phone,
+      memo: input.memo,
+    })
+    .eq('shop_id', shopId)
+    .select(COLUMNS)
+    .maybeSingle()
+  if (error) throw toAppError(error)
+  if (!data) throw new AppError('이 서점을 고칠 권한이 없어요.')
+  return toShop(data)
+}
+
+export async function deleteShop(shopId: number): Promise<void> {
+  const { data, error } = await supabase.from('shops').delete().eq('shop_id', shopId).select('shop_id')
+  // 입고·정산 기록이 이 서점을 가리키고 있으면 DB가 막아요.
+  if (error?.code === '23503') throw new AppError('입고·정산 기록이 있는 서점은 지울 수 없어요.')
+  if (error) throw toAppError(error)
+  if (!data?.length) throw new AppError('이 서점을 지울 권한이 없어요.')
 }

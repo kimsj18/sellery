@@ -13,6 +13,7 @@ export type Database = {
         Row: {
           author: string | null
           book_id: number
+          cover_path: string | null
           created_at: string
           isbn: string | null
           memo: string | null
@@ -24,6 +25,7 @@ export type Database = {
         Insert: {
           author?: string | null
           book_id?: never
+          cover_path?: string | null
           created_at?: string
           isbn?: string | null
           memo?: string | null
@@ -35,6 +37,7 @@ export type Database = {
         Update: {
           author?: string | null
           book_id?: never
+          cover_path?: string | null
           created_at?: string
           isbn?: string | null
           memo?: string | null
@@ -265,6 +268,7 @@ export type Database = {
           goods_id: number
           memo: string | null
           name: string
+          photo_path: string | null
           price: number
           quantity: number
           user_id: number
@@ -275,6 +279,7 @@ export type Database = {
           goods_id?: never
           memo?: string | null
           name: string
+          photo_path?: string | null
           price?: number
           quantity?: number
           user_id?: number
@@ -285,6 +290,7 @@ export type Database = {
           goods_id?: never
           memo?: string | null
           name?: string
+          photo_path?: string | null
           price?: number
           quantity?: number
           user_id?: number
@@ -309,7 +315,9 @@ export type Database = {
           printing_id: number
           printing_no: number
           quantity: number
+          trim_height: number | null
           trim_size: string | null
+          trim_width: number | null
         }
         Insert: {
           book_id: number
@@ -320,7 +328,9 @@ export type Database = {
           printing_id?: never
           printing_no?: number
           quantity: number
+          trim_height?: number | null
           trim_size?: string | null
+          trim_width?: number | null
         }
         Update: {
           book_id?: number
@@ -331,7 +341,9 @@ export type Database = {
           printing_id?: never
           printing_no?: number
           quantity?: number
+          trim_height?: number | null
           trim_size?: string | null
+          trim_width?: number | null
         }
         Relationships: [
           {
@@ -505,6 +517,45 @@ export type Database = {
           },
         ]
       }
+      studio_invites: {
+        Row: {
+          created_at: string
+          email: string
+          invited_by: number
+          studio_id: number
+          studio_invite_id: number
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          invited_by?: number
+          studio_id: number
+          studio_invite_id?: never
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          invited_by?: number
+          studio_id?: number
+          studio_invite_id?: never
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'studio_invites_invited_by_fkey'
+            columns: ['invited_by']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['user_id']
+          },
+          {
+            foreignKeyName: 'studio_invites_studio_id_fkey'
+            columns: ['studio_id']
+            isOneToOne: false
+            referencedRelation: 'studios'
+            referencedColumns: ['studio_id']
+          },
+        ]
+      }
       studio_members: {
         Row: {
           joined_at: string
@@ -648,12 +699,26 @@ export type Database = {
       }
     }
     Functions: {
+      accept_studio_invite: { Args: { p_invite_id: number }; Returns: number }
       app_user_id: { Args: Record<PropertyKey, never>; Returns: number }
       can_see_fair: { Args: { p_fair_id: number }; Returns: boolean }
       create_studio: { Args: { p_memo?: string; p_name: string }; Returns: number }
       fair_accepts_owner: { Args: { p_fair_id: number; p_owner_id: number }; Returns: boolean }
+      fair_sell: { Args: { p_delta: number; p_item_id: number; p_kind: string }; Returns: number }
       is_studio_owner: { Args: { p_studio_id: number }; Returns: boolean }
+      my_confirmed_email: { Args: Record<PropertyKey, never>; Returns: string }
       my_studio_ids: { Args: Record<PropertyKey, never>; Returns: number[] }
+      my_studio_invites: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          created_at: string
+          invite_id: number
+          invited_by_nickname: string
+          member_count: number
+          studio_id: number
+          studio_name: string
+        }[]
+      }
       my_studio_mate_ids: { Args: Record<PropertyKey, never>; Returns: number[] }
       owns_book: { Args: { p_book_id: number }; Returns: boolean }
       owns_goods: { Args: { p_goods_id: number }; Returns: boolean }

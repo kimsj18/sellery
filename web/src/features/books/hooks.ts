@@ -1,17 +1,43 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createBook, listBooks } from '../../api/books'
-import type { NewBook } from '../../api/types'
-
-export const booksKey = ['books'] as const
+import { createBook, deleteBook, getBook, listBooks, updateBook } from '../../api/books'
+import type { BookUpdate, NewBook } from '../../api/types'
+import { queryKeys } from '../../lib/queryKeys'
 
 export function useBooks() {
-  return useQuery({ queryKey: booksKey, queryFn: listBooks })
+  return useQuery({ queryKey: queryKeys.books, queryFn: listBooks })
+}
+
+export function useBook(bookId: number) {
+  return useQuery({ queryKey: queryKeys.book(bookId), queryFn: () => getBook(bookId) })
 }
 
 export function useCreateBook() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: NewBook) => createBook(input),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: booksKey }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books }),
+  })
+}
+
+export function useUpdateBook() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: BookUpdate) => updateBook(input),
+    onSuccess: (_, input) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.books }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.book(input.bookId) }),
+        // 입고 목록에 책 이름이 나와요.
+        queryClient.invalidateQueries({ queryKey: queryKeys.deliveries }),
+      ]),
+  })
+}
+
+export function useDeleteBook() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (bookId: number) => deleteBook(bookId),
+    // 지운 책 하나(queryKeys.book)는 새로 불러오지 않아요. 아직 열려 있는 고치기 화면에 "찾을 수 없어요"가 잠깐 뜨지 않게요.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.books }),
   })
 }
