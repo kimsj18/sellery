@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { getMyProfile, getSession, onAuthChange, type Session } from '../../api/auth'
+import { queryKeys } from '../../lib/queryKeys'
+import { applyBackground } from '../../lib/theme'
 import { AuthContext } from './useAuth'
 
 /** 로그인 상태를 화면 전체에 나눠 줘요. 화면에서는 useAuth()로 읽어요. */
@@ -29,11 +31,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient])
 
   const { data: profile } = useQuery({
-    queryKey: ['me', session?.user.id],
+    queryKey: queryKeys.me(session?.user.id),
     queryFn: () => getMyProfile(session!),
     enabled: !!session,
     staleTime: Infinity,
   })
+
+  // 계정에 저장한 배경색으로 칠해요(다른 기기에서 바꿨을 수 있어요).
+  const bgColor = profile?.bgColor
+  const hasProfile = !!profile
+  useEffect(() => {
+    if (hasProfile) applyBackground(bgColor)
+  }, [hasProfile, bgColor])
 
   return <AuthContext.Provider value={{ loading, session, profile: profile ?? null }}>{children}</AuthContext.Provider>
 }

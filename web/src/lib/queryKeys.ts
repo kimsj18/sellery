@@ -1,6 +1,8 @@
 // 불러온 데이터를 기억해 두는 이름(TanStack Query). 등록·고치기·지우기를 하면 관련 이름을 새로 불러와요.
 // 서로 다른 기능의 hooks가 같이 쓰기 때문에 여기 한곳에 둬요.
 export const queryKeys = {
+  /** 내 정보 (닉네임, 배경색) */
+  me: (authId: string | undefined) => ['me', authId] as const,
   /** 내 책 목록 (재고·서점 수량 포함) */
   books: ['books'] as const,
   /** 책 하나 (고치기 화면) */

@@ -39,7 +39,14 @@ function shopColumns(input: NewShop) {
 
 /** 내 서점 목록 (이름순) */
 export async function listShops(): Promise<Shop[]> {
-  const rows = check(await supabase.from('shops').select(COLUMNS).order('name'))
+  // 내가 정한 순서대로(새로 등록한 서점은 맨 위)
+  const rows = check(
+    await supabase
+      .from('shops')
+      .select(COLUMNS)
+      .order('sort_order', { ascending: true, nullsFirst: true })
+      .order('shop_id', { ascending: false }),
+  )
   return rows.map(toShop)
 }
 

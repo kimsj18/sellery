@@ -1,26 +1,33 @@
 import { supabase } from './client'
 import { photoUrl, removePhoto, uploadPhoto } from './photos'
 import { AppError, check, toAppError } from './errors'
+import { compareListOrder } from './order'
 import type { BookDetail, BookSummary, BookUpdate, NewBook, PrintingInput } from './types'
 
 /**
- * 내 책 목록. 최근에 등록한 책이 위에 와요.
+ * 내 책 목록. 내가 정한 순서대로(새로 등록한 책은 맨 위).
  * - v_book_stock: 내 책만 나와요(발행, 재고 계산)
  * - v_shop_stock: 서점 × 책별 위탁·현매 수량
  */
 export async function listBooks(): Promise<BookSummary[]> {
   const stockRows = check(
-    await supabase.from('v_book_stock').select('book_id, title, printed, stock').order('book_id', { ascending: false }),
+    await supabase.from('v_book_stock').select('book_id, title, printed, stock'),
   )
   const ids = stockRows.flatMap((r) => (r.book_id === null ? [] : [r.book_id]))
   if (ids.length === 0) return []
 
   const [bookRows, shopRows] = await Promise.all([
-    supabase.from('books').select('book_id, author, price, cover_path, printings(edition, printing_no)').in('book_id', ids).then(check),
+    supabase
+      .from('books')
+      .select('book_id, author, price, cover_path, sort_order, printings(edition, printing_no)')
+      .in('book_id', ids)
+      .then(check),
     supabase.from('v_shop_stock').select('shop_id, book_id, consign_in, cash_in, remaining').in('book_id', ids).then(check),
   ])
 
   const bookById = new Map(bookRows.map((b) => [b.book_id, b]))
+  const orderOf = (bookId: number | null) => ({ order: bookById.get(bookId ?? -1)?.sort_order ?? null, id: bookId ?? 0 })
+  stockRows.sort((a, b) => compareListOrder(orderOf(a.book_id), orderOf(b.book_id)))
 
   return stockRows.flatMap((s) => {
     if (s.book_id === null) return []

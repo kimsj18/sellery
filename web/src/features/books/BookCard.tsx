@@ -3,7 +3,7 @@ import type { BookSummary } from '../../api/types'
 import { num, won } from '../../lib/format'
 
 /** 재고가 이보다 적으면 "재고 적음"을 보여 줘요 */
-const LOW_STOCK = 50
+export const LOW_STOCK = 50
 
 export function BookCard({ book, no }: { book: BookSummary; no: number }) {
   const low = book.printed > 0 && book.stock < LOW_STOCK

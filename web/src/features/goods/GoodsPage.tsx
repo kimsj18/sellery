@@ -1,14 +1,29 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { toAppError } from '../../api/errors'
 import { ItemTabs } from '../../app/SectionTabs'
 import { Icon } from '../../components/Icon'
+import { ListTools } from '../../components/ListTools'
 import { PageHeader } from '../../components/PageHeader'
+import { ReorderList } from '../../components/ReorderList'
+import { won } from '../../lib/format'
+import { useViewMode } from '../../lib/useViewMode'
+import { ItemThumb } from '../fairs/ItemThumb'
 import { GoodsCard } from './GoodsCard'
-import { useGoodsList } from './hooks'
+import { GoodsRow } from './GoodsRow'
+import { useGoodsList, useReorderGoods } from './hooks'
 
-/** 내 굿즈 (/goods): 사진 타일 목록 */
+/** 내 굿즈 (/goods): 갤러리(사진 타일) 또는 리스트. 순서는 [순서 바꾸기]로. */
 export function GoodsPage() {
   const { data: goods, isPending, error, refetch } = useGoodsList()
+  const [view, setView] = useViewMode('goods', 'gallery')
+  const [reordering, setReordering] = useState(false)
+  const reorder = useReorderGoods()
+
+  function closeReorder() {
+    reorder.reset()
+    setReordering(false)
+  }
 
   return (
     <div className="page">
@@ -46,12 +61,34 @@ export function GoodsPage() {
         </div>
       )}
 
-      {goods && goods.length > 0 && (
-        <div className="goods-grid">
-          {goods.map((g) => (
-            <GoodsCard key={g.goodsId} goods={g} />
-          ))}
-        </div>
+      {goods && goods.length > 0 && reordering && (
+        <ReorderList
+          items={goods.map((g) => ({
+            id: g.goodsId,
+            title: g.name,
+            sub: won(g.price),
+            thumb: <ItemThumb kind="goods" url={g.photoUrl} />,
+          }))}
+          saving={reorder.isPending}
+          error={reorder.error ? toAppError(reorder.error).message : null}
+          onSave={(ids) => reorder.mutate(ids, { onSuccess: closeReorder })}
+          onCancel={closeReorder}
+        />
+      )}
+
+      {goods && goods.length > 0 && !reordering && (
+        <>
+          <ListTools onReorder={goods.length > 1 ? () => setReordering(true) : undefined} view={view} onView={setView} />
+          {view === 'gallery' ? (
+            <div className="goods-grid">
+              {goods.map((g) => (
+                <GoodsCard key={g.goodsId} goods={g} />
+              ))}
+            </div>
+          ) : (
+            goods.map((g) => <GoodsRow key={g.goodsId} goods={g} />)
+          )}
+        </>
       )}
     </div>
   )

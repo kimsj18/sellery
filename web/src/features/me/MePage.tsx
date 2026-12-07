@@ -7,6 +7,7 @@ import { InstallButton } from '../../components/InstallButton'
 import { Logo } from '../../components/Logo'
 import { PageHeader } from '../../components/PageHeader'
 import { useAuth } from '../auth/useAuth'
+import { BackgroundPicker } from './BackgroundPicker'
 
 const PROVIDER_LABEL: Record<LoginProvider, string | null> = {
   email: null,
@@ -43,6 +44,8 @@ export function MePage() {
           {account}
         </span>
       </section>
+
+      <BackgroundPicker />
 
       <InstallButton />
 

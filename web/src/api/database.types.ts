@@ -20,6 +20,7 @@ export type Database = {
           price: number
           published_on: string | null
           title: string
+          sort_order: number | null
           user_id: number
         }
         Insert: {
@@ -32,6 +33,7 @@ export type Database = {
           price?: number
           published_on?: string | null
           title: string
+          sort_order?: number | null
           user_id?: number
         }
         Update: {
@@ -44,6 +46,7 @@ export type Database = {
           price?: number
           published_on?: string | null
           title?: string
+          sort_order?: number | null
           user_id?: number
         }
         Relationships: [
@@ -277,6 +280,7 @@ export type Database = {
           photo_path: string | null
           price: number
           quantity: number
+          sort_order: number | null
           user_id: number
         }
         Insert: {
@@ -288,6 +292,7 @@ export type Database = {
           photo_path?: string | null
           price?: number
           quantity?: number
+          sort_order?: number | null
           user_id?: number
         }
         Update: {
@@ -299,6 +304,7 @@ export type Database = {
           photo_path?: string | null
           price?: number
           quantity?: number
+          sort_order?: number | null
           user_id?: number
         }
         Relationships: [
@@ -435,6 +441,7 @@ export type Database = {
           shop_id: number
           supply_rate: number | null
           tax_invoice: boolean
+          sort_order: number | null
           user_id: number
         }
         Insert: {
@@ -446,6 +453,7 @@ export type Database = {
           shop_id?: never
           supply_rate?: number | null
           tax_invoice?: boolean
+          sort_order?: number | null
           user_id?: number
         }
         Update: {
@@ -457,6 +465,7 @@ export type Database = {
           shop_id?: never
           supply_rate?: number | null
           tax_invoice?: boolean
+          sort_order?: number | null
           user_id?: number
         }
         Relationships: [
@@ -628,6 +637,7 @@ export type Database = {
       users: {
         Row: {
           auth_id: string
+          bg_color: string | null
           created_at: string
           nickname: string
           publisher_name: string | null
@@ -635,6 +645,7 @@ export type Database = {
         }
         Insert: {
           auth_id: string
+          bg_color?: string | null
           created_at?: string
           nickname: string
           publisher_name?: string | null
@@ -642,6 +653,7 @@ export type Database = {
         }
         Update: {
           auth_id?: string
+          bg_color?: string | null
           created_at?: string
           nickname?: string
           publisher_name?: string | null
@@ -734,6 +746,7 @@ export type Database = {
       owns_book: { Args: { p_book_id: number }; Returns: boolean }
       owns_goods: { Args: { p_goods_id: number }; Returns: boolean }
       owns_shop: { Args: { p_shop_id: number }; Returns: boolean }
+      reorder_items: { Args: { p_ids: number[]; p_kind: string }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

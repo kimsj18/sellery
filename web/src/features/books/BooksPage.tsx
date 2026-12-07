@@ -1,14 +1,31 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { toAppError } from '../../api/errors'
 import { ItemTabs } from '../../app/SectionTabs'
 import { Icon } from '../../components/Icon'
+import { ListTools } from '../../components/ListTools'
 import { PageHeader } from '../../components/PageHeader'
+import { ReorderList } from '../../components/ReorderList'
 import { num } from '../../lib/format'
+import { useViewMode } from '../../lib/useViewMode'
+import { ItemThumb } from '../fairs/ItemThumb'
 import { BookCard } from './BookCard'
-import { useBooks } from './hooks'
+import { BookTile } from './BookTile'
+import { useBooks, useReorderBooks } from './hooks'
 
+/** 내 책 (/books): 합계 + 책 목록(리스트 또는 갤러리). 순서는 [순서 바꾸기]로. */
 export function BooksPage() {
   const { data: books, isPending, error, refetch } = useBooks()
+  const [view, setView] = useViewMode('books', 'list')
+  const [reordering, setReordering] = useState(false)
+  const reorder = useReorderBooks()
+  // No.는 등록한 차례라 순서를 바꿔도 그대로예요.
+  const noById = new Map([...(books ?? [])].sort((a, b) => a.bookId - b.bookId).map((b, i) => [b.bookId, i + 1]))
+
+  function closeReorder() {
+    reorder.reset()
+    setReordering(false)
+  }
 
   const total = (books ?? []).reduce(
     (acc, b) => ({ printed: acc.printed + b.printed, stock: acc.stock + b.stock, atShops: acc.atShops + b.atShops }),
@@ -47,7 +64,22 @@ export function BooksPage() {
         </div>
       )}
 
-      {books && books.length > 0 && (
+      {books && books.length > 0 && reordering && (
+        <ReorderList
+          items={books.map((b) => ({
+            id: b.bookId,
+            title: b.title,
+            sub: b.author ?? undefined,
+            thumb: <ItemThumb kind="book" url={b.coverUrl} />,
+          }))}
+          saving={reorder.isPending}
+          error={reorder.error ? toAppError(reorder.error).message : null}
+          onSave={(ids) => reorder.mutate(ids, { onSuccess: closeReorder })}
+          onCancel={closeReorder}
+        />
+      )}
+
+      {books && books.length > 0 && !reordering && (
         <>
           <section className="card stats" aria-label="전체 합계" style={{ padding: '10px 14px' }}>
             <div>
@@ -70,9 +102,17 @@ export function BooksPage() {
             </div>
           </section>
 
-          {books.map((book, i) => (
-            <BookCard key={book.bookId} book={book} no={books.length - i} />
-          ))}
+          <ListTools onReorder={books.length > 1 ? () => setReordering(true) : undefined} view={view} onView={setView} />
+
+          {view === 'gallery' ? (
+            <div className="goods-grid">
+              {books.map((book) => (
+                <BookTile key={book.bookId} book={book} />
+              ))}
+            </div>
+          ) : (
+            books.map((book) => <BookCard key={book.bookId} book={book} no={noById.get(book.bookId) ?? 0} />)
+          )}
         </>
       )}
     </div>

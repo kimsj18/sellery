@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createBook, deleteBook, getBook, listBooks, updateBook } from '../../api/books'
-import type { BookUpdate, NewBook } from '../../api/types'
+import { reorderItems, sortByIds } from '../../api/order'
+import type { BookSummary, BookUpdate, NewBook } from '../../api/types'
 import { queryKeys } from '../../lib/queryKeys'
 
 export function useBooks() {
@@ -31,6 +32,18 @@ export function useUpdateBook() {
         queryClient.invalidateQueries({ queryKey: queryKeys.deliveries }),
         queryClient.invalidateQueries({ queryKey: queryKeys.shopStock }),
       ]),
+  })
+}
+
+/** 책 순서 저장. 저장하면 불러 둔 목록도 바로 그 순서로 바꿔요. */
+export function useReorderBooks() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) => reorderItems('book', ids),
+    onSuccess: (_, ids) => {
+      queryClient.setQueryData<BookSummary[]>(queryKeys.books, (old) => sortByIds(old, ids, (b) => b.bookId))
+      return queryClient.invalidateQueries({ queryKey: queryKeys.books })
+    },
   })
 }
 

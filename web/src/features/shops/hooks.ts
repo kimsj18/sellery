@@ -1,10 +1,23 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createShop, deleteShop, listShopStock, listShops, updateShop } from '../../api/shops'
-import type { NewShop } from '../../api/types'
+import { reorderItems, sortByIds } from '../../api/order'
+import type { NewShop, Shop } from '../../api/types'
 import { queryKeys } from '../../lib/queryKeys'
 
 export function useShops() {
   return useQuery({ queryKey: queryKeys.shops, queryFn: listShops })
+}
+
+/** 서점 순서 저장. 입고하기의 서점 고르기도 이 순서를 따라요. */
+export function useReorderShops() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) => reorderItems('shop', ids),
+    onSuccess: (_, ids) => {
+      queryClient.setQueryData<Shop[]>(queryKeys.shops, (old) => sortByIds(old, ids, (s) => s.shopId))
+      return queryClient.invalidateQueries({ queryKey: queryKeys.shops })
+    },
+  })
 }
 
 /** 서점 × 품목 수량. 서점 화면은 shopId, 책 화면은 bookId로 좁혀요. */

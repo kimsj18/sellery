@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createGoods, deleteGoods, getGoods, listGoods, updateGoods } from '../../api/goods'
-import type { GoodsUpdate, NewGoods } from '../../api/types'
+import { reorderItems, sortByIds } from '../../api/order'
+import type { Goods, GoodsUpdate, NewGoods } from '../../api/types'
 import { queryKeys } from '../../lib/queryKeys'
 
 export function useGoodsList() {
@@ -9,6 +10,18 @@ export function useGoodsList() {
 
 export function useGoods(goodsId: number) {
   return useQuery({ queryKey: queryKeys.goodsItem(goodsId), queryFn: () => getGoods(goodsId) })
+}
+
+/** 굿즈 순서 저장 */
+export function useReorderGoods() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: number[]) => reorderItems('goods', ids),
+    onSuccess: (_, ids) => {
+      queryClient.setQueryData<Goods[]>(queryKeys.goods, (old) => sortByIds(old, ids, (g) => g.goodsId))
+      return queryClient.invalidateQueries({ queryKey: queryKeys.goods })
+    },
+  })
 }
 
 export function useCreateGoods() {

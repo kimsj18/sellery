@@ -3,18 +3,28 @@ import { Link } from 'react-router'
 import { toAppError } from '../../api/errors'
 import { Icon } from '../../components/Icon'
 import { DeliveryTabs } from '../../app/SectionTabs'
+import { ListTools } from '../../components/ListTools'
 import { PageHeader } from '../../components/PageHeader'
+import { ReorderList } from '../../components/ReorderList'
 import { DEAL_LABEL } from '../../lib/format'
-import { useShops } from './hooks'
+import { useReorderShops, useShops } from './hooks'
 import { ShopForm } from './ShopForm'
 
 /** 서점 목록 (/shops): 이름과 거래 방식만. 누르면 서점 화면에서 자세히 봐요. */
 export function ShopsPage() {
   const { data: shops, isPending, error } = useShops()
   const [adding, setAdding] = useState(false)
+  const [reordering, setReordering] = useState(false)
+  const reorder = useReorderShops()
 
   function startAdding() {
+    closeReorder()
     setAdding(true)
+  }
+
+  function closeReorder() {
+    reorder.reset()
+    setReordering(false)
   }
 
   return (
@@ -50,7 +60,19 @@ export function ShopsPage() {
         </div>
       )}
 
-      {shops?.map((shop) => (
+      {shops && shops.length > 0 && reordering && (
+        <ReorderList
+          items={shops.map((s) => ({ id: s.shopId, title: s.name, sub: DEAL_LABEL[s.dealType] }))}
+          saving={reorder.isPending}
+          error={reorder.error ? toAppError(reorder.error).message : null}
+          onSave={(ids) => reorder.mutate(ids, { onSuccess: closeReorder })}
+          onCancel={closeReorder}
+        />
+      )}
+
+      {shops && shops.length > 1 && !reordering && !adding && <ListTools onReorder={() => setReordering(true)} />}
+
+      {!reordering && shops?.map((shop) => (
         <Link
           key={shop.shopId}
           to={`/shops/${shop.shopId}`}

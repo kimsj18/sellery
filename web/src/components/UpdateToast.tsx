@@ -18,7 +18,7 @@ export function UpdateToast() {
     <div className="banner" role="status">
       <span>새 버전이 있어요.</span>
       <span style={{ display: 'flex', gap: 6 }}>
-        <button type="button" className="btn btn-ghost" style={{ color: '#fff' }} onClick={() => setNeedRefresh(false)}>
+        <button type="button" className="btn btn-ghost" onClick={() => setNeedRefresh(false)}>
           나중에
         </button>
         <button type="button" className="btn" onClick={() => updateServiceWorker(true)}>

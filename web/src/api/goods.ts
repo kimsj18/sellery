@@ -24,17 +24,22 @@ async function myAuthId(): Promise<string> {
   return authId
 }
 
-/** 내 굿즈 목록. 최근에 등록한 굿즈가 위에 와요. */
+/** 내 굿즈 목록. 내가 정한 순서대로(새로 등록한 굿즈는 맨 위). 재고도 같이. */
 export async function listGoods(): Promise<Goods[]> {
   const authId = await myAuthId()
-  const rows = check(
-    await supabase
+  const [rows, stockRows] = await Promise.all([
+    supabase
       .from('goods')
       .select(`${COLUMNS}, users!inner(auth_id)`)
       .eq('users.auth_id', authId)
-      .order('goods_id', { ascending: false }),
-  )
-  return rows.map(toGoods)
+      .order('sort_order', { ascending: true, nullsFirst: true })
+      .order('goods_id', { ascending: false })
+      .then(check),
+    // v_goods_stock은 내 굿즈만 나와요.
+    supabase.from('v_goods_stock').select('goods_id, stock').then(check),
+  ])
+  const stockById = new Map(stockRows.map((r) => [r.goods_id, Number(r.stock ?? 0)]))
+  return rows.map((row) => ({ ...toGoods(row), stock: stockById.get(row.goods_id) ?? 0 }))
 }
 
 /** 굿즈 하나 (고치기 화면) */

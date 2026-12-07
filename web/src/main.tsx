@@ -6,8 +6,12 @@ import { router } from './app/router'
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateToast } from './components/UpdateToast'
 import { AuthProvider } from './features/auth/AuthProvider'
+import { applySavedBackground } from './lib/theme'
 import './styles/tokens.css'
 import './styles/global.css'
+
+// 고른 배경색을 화면이 뜨기 전에 먼저 칠해요.
+applySavedBackground()
 
 const queryClient = new QueryClient({
   defaultOptions: {

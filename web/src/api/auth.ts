@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './client'
-import { check, toAppError, toOAuthError, type AppError } from './errors'
+import { AppError, check, toAppError, toOAuthError } from './errors'
 import type { LoginProvider, Profile, SocialProvider } from './types'
 
 export type { Session }
@@ -54,7 +54,7 @@ export async function getMyProfile(session: Session): Promise<Profile> {
   const row = check(
     await supabase
       .from('users')
-      .select('user_id, nickname, publisher_name')
+      .select('user_id, nickname, publisher_name, bg_color')
       .eq('auth_id', session.user.id)
       .single(),
   )
@@ -64,7 +64,14 @@ export async function getMyProfile(session: Session): Promise<Profile> {
     publisherName: row.publisher_name,
     email: session.user.email || null,
     provider: toLoginProvider(session.user.app_metadata.provider),
+    bgColor: row.bg_color,
   }
+}
+
+/** 배경색 저장 (null = 기본 셀러리색) */
+export async function updateMyBgColor(userId: number, bgColor: string | null): Promise<void> {
+  const rows = check(await supabase.from('users').update({ bg_color: bgColor }).eq('user_id', userId).select('user_id'))
+  if (rows.length === 0) throw new AppError('배경색을 저장하지 못했어요. 다시 로그인해 주세요.')
 }
 
 function toLoginProvider(value: unknown): LoginProvider {

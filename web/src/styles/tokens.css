@@ -24,6 +24,22 @@
   --ok: #3b7553;
   --ok-soft: #ddebe1;
 
+  /* 색 칸 위 글씨 */
+  --on-brand: #ffffff;
+  --on-warn: #ffffff;
+  --on-leaf: #233021;
+
+  /* 바탕과 반대로 칠하는 띠 (방금 판 것, 새 버전 알림) */
+  --inverse: #233021;
+  --on-inverse: #ffffff;
+  --inverse-accent: #a6bd79;
+  --inverse-warn: #f5b7a5;
+
+  /* 그림자 색 (rgb 숫자만) */
+  --shadow-rgb: 35 48 33;
+
+  color-scheme: light;
+
   /* 글꼴 */
   --f-body: 'IBM Plex Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --f-book: 'Gowun Batang', 'Noto Serif KR', serif;      /* 책 제목 */
@@ -36,4 +52,39 @@
   --nav-h: 64px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* 검은색 배경: 바탕만이 아니라 카드·글씨·버튼까지 어둡게 바꿔요.
+   html에 data-theme="dark"가 붙어요 (lib/theme.ts, index.html). */
+:root[data-theme='dark'] {
+  --paper: #121311;
+  --card: #1c1e1b;
+  --field: #242723;
+  --line: #2f322d;
+  --line-strong: #474b44;
+
+  --ink: #eceee8;
+  --muted: #a4ab9d;
+
+  --brand: #b3ca88;
+  --brand-hover: #c4d8a0;
+  --leaf: #a6bd79;
+  --leaf-soft: #2a2e26;
+
+  --warn: #f08a72;
+  --warn-soft: #3b231d;
+  --ok: #80c49b;
+  --ok-soft: #1d2e23;
+
+  --on-brand: #18210f;
+  --on-warn: #22100b;
+
+  --inverse: #e8ebe3;
+  --on-inverse: #171916;
+  --inverse-accent: #354d33;
+  --inverse-warn: #b0432c;
+
+  --shadow-rgb: 0 0 0;
+
+  color-scheme: dark;
 }

@@ -6,6 +6,15 @@
     <title>sellery</title>
     <meta name="description" content="만들고 파는 사람들을 위한 셀러리. 책을 등록하고 서점 입고를 정리해요." />
     <meta name="theme-color" content="#E8EFDA" />
+    <script>
+      // 검은색 배경을 고른 기기에서 앱을 켤 때 밝은 화면이 번쩍이지 않게, 그리기 전에 어둡게 해요. (lib/theme.ts)
+      try {
+        if (localStorage.getItem('sellery.bg') === 'black') {
+          document.documentElement.dataset.theme = 'dark'
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#121311')
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
     <link rel="icon" href="/logo.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />

@@ -15,6 +15,8 @@ export interface Profile {
   /** 카카오는 이메일을 안 받으면 null이에요 */
   email: string | null
   provider: LoginProvider
+  /** 고른 배경색 이름 (lib/theme.ts). null이면 기본 셀러리색 */
+  bgColor: string | null
 }
 
 /** 내 책 목록 한 줄: 책 정보 + 계산한 수량 */
@@ -191,6 +193,8 @@ export interface Goods {
   price: number
   /** 사진 주소. 없으면 null */
   photoUrl: string | null
+  /** 내 재고. 목록에서만 채워요 */
+  stock?: number
 }
 
 export interface GoodsInput {
