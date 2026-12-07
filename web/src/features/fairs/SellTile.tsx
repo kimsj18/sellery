@@ -9,6 +9,7 @@ import { num, won } from '../../lib/format'
 export function SellTile({
   item,
   inCart,
+  giftInCart,
   showOwner,
   onAdd,
   onRemove,
@@ -16,6 +17,8 @@ export function SellTile({
   item: FairItem
   /** 이번 판매에 담은 개수 */
   inCart: number
+  /** 이번 판매에 증정으로 담은 개수 (사면 증정 등) */
+  giftInCart: number
   /** 전체 보기에서 누구 것인지 보여 줘요 */
   showOwner: boolean
   onAdd: () => void
@@ -30,7 +33,7 @@ export function SellTile({
       <button
         type="button"
         className="sell-main"
-        disabled={inCart >= left}
+        disabled={inCart + giftInCart >= left}
         onClick={onAdd}
         aria-label={inCart > 0 ? `${item.name} 하나 더 담기, 지금 ${inCart}개` : `${item.name} 담기`}
       >
@@ -45,22 +48,25 @@ export function SellTile({
         {showOwner && <span className="sell-owner">{item.ownerNickname}</span>}
         <span className="sell-meta">
           <span className="num">{won(item.unitPrice)}</span>
-          <span className={soldOut ? 'num warn-text' : 'num'}>{soldOut ? '다 팔림' : `남은 ${num(Math.max(0, left - inCart))}`}</span>
+          <span className={soldOut ? 'num warn-text' : 'num'}>
+            {soldOut ? (item.gift > 0 ? '다 나감' : '다 팔림') : `남은 ${num(Math.max(0, left - inCart - giftInCart))}`}
+          </span>
         </span>
         <span className="sell-sold num">
           팔림 {num(item.sold)}
           {item.gift > 0 && <span className="muted"> · 증정 {num(item.gift)}</span>}
         </span>
       </button>
+      {(inCart > 0 || giftInCart > 0) && (
+        <span className="sell-badges" aria-hidden="true">
+          {inCart > 0 && <span className="sell-count num">{inCart}</span>}
+          {giftInCart > 0 && <span className="sell-gift-count num">증정 {giftInCart}</span>}
+        </span>
+      )}
       {inCart > 0 && (
-        <>
-          <span className="sell-count num" aria-hidden="true">
-            {inCart}
-          </span>
-          <button type="button" className="sell-undo" onClick={onRemove} aria-label={`${item.name} 하나 빼기`}>
-            −
-          </button>
-        </>
+        <button type="button" className="sell-undo" onClick={onRemove} aria-label={`${item.name} 하나 빼기`}>
+          −
+        </button>
       )}
     </div>
   )

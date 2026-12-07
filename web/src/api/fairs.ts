@@ -4,6 +4,7 @@ import { photoUrl } from './photos'
 import type {
   Fair,
   FairDetail,
+  FairGiftRule,
   FairInput,
   FairItem,
   FairSale,
@@ -70,7 +71,8 @@ export async function getFair(fairId: number): Promise<FairDetail> {
       `${LIST_COLUMNS}, memo,
        books:fair_books(fair_book_id, book_id, brought_quantity, sold_quantity, gift_quantity, sample_quantity, unit_price, books(title, cover_path, user_id, users(nickname))),
        goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, unit_price, goods(name, photo_path, user_id, users(nickname))),
-       sales:fair_sales(count)`,
+       sales:fair_sales(count),
+       gift_rules:fair_gift_rules(fair_gift_rule_id, fair_book_id, fair_goods_id, gift_fair_book_id, gift_fair_goods_id, quantity)`,
     )
     .eq('fair_id', fairId)
     .maybeSingle()
@@ -108,7 +110,16 @@ export async function getFair(fairId: number): Promise<FairDetail> {
     })),
   ]
 
-  return { ...toFair(row), memo: row.memo, items, saleCount: row.sales[0]?.count ?? 0 }
+  const giftRules: FairGiftRule[] = row.gift_rules.map((r) => ({
+    ruleId: r.fair_gift_rule_id,
+    kind: r.fair_book_id !== null ? 'book' : 'goods',
+    itemId: r.fair_book_id ?? r.fair_goods_id ?? 0,
+    giftKind: r.gift_fair_book_id !== null ? 'book' : 'goods',
+    giftItemId: r.gift_fair_book_id ?? r.gift_fair_goods_id ?? 0,
+    quantity: r.quantity,
+  }))
+
+  return { ...toFair(row), memo: row.memo, items, giftRules, saleCount: row.sales[0]?.count ?? 0 }
 }
 
 /** 페어 만들기. 새 페어 ID를 돌려줘요. */
@@ -164,7 +175,7 @@ export async function deleteFair(fairId: number): Promise<void> {
  * 내 책·굿즈 고르기 저장.
  * 넣을 것은 upsert(이미 있으면 가져갈 수량·샘플북·판매가만 고쳐요, 판 수량은 그대로), 뺄 것은 지워요.
  */
-export async function saveMyFairItems({ fairId, upsert, remove }: MyFairItemsSave): Promise<void> {
+export async function saveMyFairItems({ fairId, upsert, remove, gifts }: MyFairItemsSave): Promise<void> {
   const bookRows = upsert
     .filter((i) => i.kind === 'book')
     .map((i) => ({
@@ -192,6 +203,21 @@ export async function saveMyFairItems({ fairId, upsert, remove }: MyFairItemsSav
     // 팀에 없는 사람의 책·굿즈를 넣으려 하면 DB가 막아요.
     if (res.error.code === '42501') throw new AppError('이 페어에 넣을 수 없는 책·굿즈가 있어요. 팀에서 나왔는지 확인해 주세요.')
     throw toAppError(res.error)
+  }
+
+  // 사면 증정: 책·굿즈를 넣은 다음에 저장해요(새로 넣은 것도 붙일 수 있게). 내 설정만 통째로 바꿔요.
+  if (gifts) {
+    const { error } = await supabase.rpc('save_my_fair_gifts', {
+      p_fair_id: fairId,
+      p_rules: gifts.map((g) => ({
+        kind: g.kind,
+        ref_id: g.refId,
+        gift_kind: g.giftKind,
+        gift_ref_id: g.giftRefId,
+        quantity: g.quantity,
+      })),
+    })
+    if (error) throw toAppError(error)
   }
 }
 

@@ -62,6 +62,18 @@ export async function removePhoto(path: string): Promise<void> {
   }
 }
 
+/** 회원 탈퇴할 때: 내 폴더({로그인 id}/)의 사진을 전부 지워요. 못 지우면 에러(탈퇴를 멈춰요). */
+export async function removeAllMyPhotos(authId: string): Promise<void> {
+  // 한 번에 100장씩 목록을 받아 지우고, 빌 때까지 되풀이해요. (사진이 아주 많아도 멈추게 50번까지만)
+  for (let round = 0; round < 50; round++) {
+    const { data, error } = await supabase.storage.from(BUCKET).list(authId, { limit: 100 })
+    if (error) throw new AppError('올린 사진을 지우지 못했어요. 잠시 뒤 다시 해 주세요.')
+    if (!data.length) return
+    const { error: removeError } = await supabase.storage.from(BUCKET).remove(data.map((f) => `${authId}/${f.name}`))
+    if (removeError) throw new AppError('올린 사진을 지우지 못했어요. 잠시 뒤 다시 해 주세요.')
+  }
+}
+
 /** 저장 위치 → 사진 주소. 네트워크를 안 타요. */
 export function photoUrl(path: string): string {
   return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toAppError } from '../../api/errors'
 import type { BookSummary, FairDetail, FairItem, FairItemKind, Goods, MyFairItemsSave } from '../../api/types'
+import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/PageHeader'
 import { Stepper } from '../../components/Stepper'
 import { num, numberOrNull } from '../../lib/format'
@@ -14,6 +15,8 @@ import { ItemThumb } from './ItemThumb'
  * 내 책·굿즈 고르기(/fairs/:fairId/bring): 체크하고 가져갈 수량·판매가를 적어요.
  * "샘플북도 가져감"을 켜면 책마다 샘플북 권수도 적어요. 샘플북은 팔지 않고 내 재고에서 빠져요.
  * 2026-12-07 사용자: "페어에서도 샘플북 체크할수 있게", "샘플북 재고에서 빼야지"
+ * 책·굿즈마다 "사면 증정"을 붙일 수 있어요: 1개 팔릴 때마다 같이 나가는 책·굿즈와 개수. 여러 개 붙여도 돼요.
+ * 2026-12-08 사용자: "이거를 사면 굿즈증정이 있단말이야", "여러개일수도 있으니까 열어놔", "책/굿즈 둘다"
  */
 export function BringPage() {
   const { fairId } = useParams()
@@ -58,14 +61,34 @@ interface PickRow {
   /** 샘플북 권수 (책만). "샘플북도 가져감"을 켰을 때만 저장해요 */
   sample: number
   price: string
+  /** 사면 증정: 같이 주는 줄(다른 줄의 key)과 1개당 개수 */
+  gifts: GiftPick[]
 }
 
+interface GiftPick {
+  target: string
+  quantity: number
+}
+
+const rowKey = (kind: FairItemKind, refId: number) => `${kind}-${refId}`
+
 function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow[] {
+  // 저장해 둔 사면 증정을 줄 key로 바꿔요 (내 것끼리만 있어요)
+  const keyOf = (kind: FairItemKind, itemId: number) => {
+    const item = fair.items.find((i) => i.kind === kind && i.itemId === itemId)
+    return item ? rowKey(kind, item.refId) : null
+  }
+  const giftsOf = (key: string): GiftPick[] =>
+    fair.giftRules.flatMap((r) => {
+      const target = keyOf(r.giftKind, r.giftItemId)
+      return keyOf(r.kind, r.itemId) === key && target ? [{ target, quantity: r.quantity }] : []
+    })
   const find = (kind: FairItemKind, refId: number) => fair.items.find((i) => i.kind === kind && i.refId === refId) ?? null
   const row = (kind: FairItemKind, refId: number, name: string, photoUrl: string | null, price: number, stock: number | null) => {
     const existing = find(kind, refId)
+    const key = rowKey(kind, refId)
     return {
-      key: `${kind}-${refId}`,
+      key,
       kind,
       refId,
       name,
@@ -76,6 +99,7 @@ function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow
       brought: existing?.brought ?? 1,
       sample: existing?.sample || 1,
       price: String(existing?.unitPrice ?? price),
+      gifts: giftsOf(key),
     }
   }
   return [
@@ -88,6 +112,8 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
   const navigate = useNavigate()
   const save = useSaveMyFairItems()
   const [rows, setRows] = useState(() => toRows(fair, books, goods))
+  // 처음 사면 증정 (바뀌었을 때만 저장해요)
+  const [initialGifts] = useState(() => JSON.stringify(giftList(rows)))
   const [withSample, setWithSample] = useState(() => fair.items.some((i) => i.sample > 0))
   const [error, setError] = useState<string | null>(null)
   const back = `/fairs/${fair.fairId}`
@@ -104,7 +130,7 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
     e.preventDefault()
     setError(null)
 
-    const input: MyFairItemsSave = { fairId: fair.fairId, upsert: [], remove: [] }
+    const input: MyFairItemsSave = { fairId: fair.fairId, upsert: [], remove: [], gifts: null }
     for (const r of rows) {
       if (!r.checked) {
         if (r.existing) input.remove.push({ kind: r.kind, itemId: r.existing.itemId })
@@ -120,9 +146,11 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
         !r.existing || r.existing.brought !== r.brought || r.existing.sample !== sample || r.existing.unitPrice !== unitPrice
       if (changed) input.upsert.push({ kind: r.kind, refId: r.refId, brought: r.brought, sample, unitPrice })
     }
+    const gifts = giftList(rows)
+    if (JSON.stringify(gifts) !== initialGifts) input.gifts = gifts
 
     try {
-      if (input.upsert.length || input.remove.length) await save.mutateAsync(input)
+      if (input.upsert.length || input.remove.length || input.gifts) await save.mutateAsync(input)
       navigate(back, { replace: true })
     } catch (err) {
       setError(toAppError(err).message)
@@ -156,7 +184,13 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
             </p>
           ) : (
             bookRows.map((r) => (
-              <PickRowView key={r.key} row={r} withSample={withSample} onChange={(patch) => update(r.key, patch)} />
+              <PickRowView
+                key={r.key}
+                row={r}
+                withSample={withSample}
+                targets={chosen}
+                onChange={(patch) => update(r.key, patch)}
+              />
             ))
           )}
         </section>
@@ -171,7 +205,13 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
             </p>
           ) : (
             goodsRows.map((r) => (
-              <PickRowView key={r.key} row={r} withSample={false} onChange={(patch) => update(r.key, patch)} />
+              <PickRowView
+                key={r.key}
+                row={r}
+                withSample={false}
+                targets={chosen}
+                onChange={(patch) => update(r.key, patch)}
+              />
             ))
           )}
         </section>
@@ -202,14 +242,32 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
   )
 }
 
+/** 저장할 사면 증정 목록: 체크한 줄끼리만 */
+function giftList(rows: PickRow[]): NonNullable<MyFairItemsSave['gifts']> {
+  const byKey = new Map(rows.filter((r) => r.checked).map((r) => [r.key, r]))
+  return rows
+    .filter((r) => r.checked)
+    .flatMap((r) =>
+      r.gifts.flatMap((g) => {
+        const target = byKey.get(g.target)
+        return target
+          ? [{ kind: r.kind, refId: r.refId, giftKind: target.kind, giftRefId: target.refId, quantity: g.quantity }]
+          : []
+      }),
+    )
+}
+
 function PickRowView({
   row,
   withSample,
+  targets,
   onChange,
 }: {
   row: PickRow
   /** 샘플북 칸을 보여 줄지 (책 + "샘플북도 가져감") */
   withSample: boolean
+  /** 증정으로 줄 수 있는 것: 체크한 줄 */
+  targets: PickRow[]
   onChange: (patch: Partial<PickRow>) => void
 }) {
   // 판 것 + 증정한 것 (이보다 적게 가져갈 수는 없어요)
@@ -274,6 +332,8 @@ function PickRowView({
         </div>
       )}
 
+      {row.checked && <GiftPicks row={row} targets={targets} onChange={(gifts) => onChange({ gifts })} />}
+
       {row.checked && withSample && (
         <div className="pick-body">
           <span className="muted" style={{ fontSize: 13 }}>
@@ -281,6 +341,87 @@ function PickRowView({
           </span>
           <Stepper label={`${row.name} 샘플북`} min={0} value={row.sample} onChange={(sample) => onChange({ sample })} />
         </div>
+      )}
+    </div>
+  )
+}
+
+/** 사면 증정: 이 줄이 1개 팔릴 때마다 같이 나가는 책·굿즈와 개수. 여러 개 붙일 수 있어요. */
+function GiftPicks({
+  row,
+  targets,
+  onChange,
+}: {
+  row: PickRow
+  targets: PickRow[]
+  onChange: (gifts: GiftPick[]) => void
+}) {
+  const checkedKeys = new Set(targets.map((t) => t.key))
+  // 빼 버린(체크 해제한) 것은 안 보여 주고 저장도 안 해요
+  const shown = row.gifts.filter((g) => checkedKeys.has(g.target))
+  const used = new Set(shown.map((g) => g.target))
+  // 새로 붙일 때: 아직 안 붙인 것 중 굿즈 → 책 → 같은 것(1+1) 순서로
+  const next =
+    targets.find((t) => !used.has(t.key) && t.key !== row.key && t.kind === 'goods') ??
+    targets.find((t) => !used.has(t.key) && t.key !== row.key) ??
+    targets.find((t) => !used.has(t.key))
+
+  const label = (t: PickRow) => (t.key === row.key ? `${t.name} (같은 것)` : t.name)
+  const set = (idx: number, patch: Partial<GiftPick>) =>
+    onChange(shown.map((g, i) => (i === idx ? { ...g, ...patch } : g)))
+
+  return (
+    <div className="gift-picks">
+      {shown.length > 0 && (
+        <span className="pick-label">
+          사면 증정 <span className="muted">· 1개 팔릴 때마다 같이 나가요</span>
+        </span>
+      )}
+      {shown.map((g, idx) => {
+        const options = targets.filter((t) => t.key === g.target || !used.has(t.key))
+        return (
+          <div className="gift-pick" key={g.target}>
+            <select
+              className="input gift-select"
+              aria-label={`${row.name} 사면 증정할 것`}
+              value={g.target}
+              onChange={(e) => set(idx, { target: e.target.value })}
+            >
+              {(['goods', 'book'] as const).map((kind) => {
+                const list = options.filter((t) => t.kind === kind)
+                return (
+                  list.length > 0 && (
+                    <optgroup key={kind} label={kind === 'book' ? '책' : '굿즈'}>
+                      {list.map((t) => (
+                        <option key={t.key} value={t.key}>
+                          {label(t)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                )
+              })}
+            </select>
+            <Stepper label={`${row.name} 증정`} min={1} value={g.quantity} onChange={(quantity) => set(idx, { quantity })} />
+            <button
+              type="button"
+              className="icon-btn gift-remove"
+              aria-label={`${row.name} 증정 빼기`}
+              onClick={() => onChange(shown.filter((_, i) => i !== idx))}
+            >
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+        )
+      })}
+      {next && (
+        <button
+          type="button"
+          className="btn btn-ghost gift-add"
+          onClick={() => onChange([...shown, { target: next.key, quantity: 1 }])}
+        >
+          + {shown.length > 0 ? '증정 더 붙이기' : '사면 증정 붙이기'}
+        </button>
       )}
     </div>
   )

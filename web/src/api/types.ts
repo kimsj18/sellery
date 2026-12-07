@@ -258,9 +258,27 @@ export interface FairItem {
   unitPrice: number
 }
 
+/**
+ * 페어 "사면 증정": 이 책·굿즈를 1개 살 때마다 저 책·굿즈를 quantity개 줘요. 한 품목에 여러 개 붙일 수 있어요.
+ * 판매 화면에서 담을 때 증정 줄을 같이 담아요.
+ */
+export interface FairGiftRule {
+  ruleId: number
+  /** 사는 것 (fair_book_id / fair_goods_id) */
+  kind: FairItemKind
+  itemId: number
+  /** 주는 것 */
+  giftKind: FairItemKind
+  giftItemId: number
+  /** 1개 살 때마다 주는 개수 */
+  quantity: number
+}
+
 export interface FairDetail extends Fair {
   memo: string | null
   items: FairItem[]
+  /** 사면 증정 설정 */
+  giftRules: FairGiftRule[]
   /** 판매 등록 건수 */
   saleCount: number
 }
@@ -285,6 +303,8 @@ export interface MyFairItemsSave {
   upsert: { kind: FairItemKind; refId: number; brought: number; sample: number; unitPrice: number }[]
   /** 뺄 것 (fair_book_id / fair_goods_id) */
   remove: { kind: FairItemKind; itemId: number }[]
+  /** 내 사면 증정 설정 전체 (book_id / goods_id로). 안 바꿨으면 null */
+  gifts: { kind: FairItemKind; refId: number; giftKind: FairItemKind; giftRefId: number; quantity: number }[] | null
 }
 
 /** 판매 한 번에 든 품목 한 줄 */

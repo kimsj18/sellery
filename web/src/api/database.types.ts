@@ -180,6 +180,73 @@ export type Database = {
           },
         ]
       }
+      fair_gift_rules: {
+        Row: {
+          fair_book_id: number | null
+          fair_gift_rule_id: number
+          fair_goods_id: number | null
+          fair_id: number
+          gift_fair_book_id: number | null
+          gift_fair_goods_id: number | null
+          quantity: number
+        }
+        ComputedFields: never
+        Insert: {
+          fair_book_id?: number | null
+          fair_gift_rule_id?: never
+          fair_goods_id?: number | null
+          fair_id: number
+          gift_fair_book_id?: number | null
+          gift_fair_goods_id?: number | null
+          quantity?: number
+        }
+        Update: {
+          fair_book_id?: number | null
+          fair_gift_rule_id?: never
+          fair_goods_id?: number | null
+          fair_id?: number
+          gift_fair_book_id?: number | null
+          gift_fair_goods_id?: number | null
+          quantity?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fair_gift_rules_book_fkey"
+            columns: ["fair_id", "fair_book_id"]
+            isOneToOne: false
+            referencedRelation: "fair_books"
+            referencedColumns: ["fair_id", "fair_book_id"]
+          },
+          {
+            foreignKeyName: "fair_gift_rules_fair_id_fkey"
+            columns: ["fair_id"]
+            isOneToOne: false
+            referencedRelation: "fairs"
+            referencedColumns: ["fair_id"]
+          },
+          {
+            foreignKeyName: "fair_gift_rules_gift_book_fkey"
+            columns: ["fair_id", "gift_fair_book_id"]
+            isOneToOne: false
+            referencedRelation: "fair_books"
+            referencedColumns: ["fair_id", "fair_book_id"]
+          },
+          {
+            foreignKeyName: "fair_gift_rules_gift_goods_fkey"
+            columns: ["fair_id", "gift_fair_goods_id"]
+            isOneToOne: false
+            referencedRelation: "fair_goods"
+            referencedColumns: ["fair_id", "fair_goods_id"]
+          },
+          {
+            foreignKeyName: "fair_gift_rules_goods_fkey"
+            columns: ["fair_id", "fair_goods_id"]
+            isOneToOne: false
+            referencedRelation: "fair_goods"
+            referencedColumns: ["fair_id", "fair_goods_id"]
+          },
+        ]
+      }
       fair_goods: {
         Row: {
           brought_quantity: number
@@ -830,6 +897,7 @@ export type Database = {
     Functions: {
       accept_studio_invite: { Args: { p_invite_id: number }; Returns: number }
       app_user_id: { Args: Record<PropertyKey, never>; Returns: number }
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined }
       can_see_fair: { Args: { p_fair_id: number }; Returns: boolean }
       cancel_fair_sale: { Args: { p_fair_sale_id: number }; Returns: undefined }
       create_studio: { Args: { p_memo?: string; p_name: string }; Returns: number }
@@ -855,6 +923,10 @@ export type Database = {
       owns_shop: { Args: { p_shop_id: number }; Returns: boolean }
       register_fair_sale: { Args: { p_fair_id: number; p_items: Json; p_payment_method?: string }; Returns: number }
       reorder_items: { Args: { p_ids: number[]; p_kind: string }; Returns: undefined }
+      save_my_fair_gifts: {
+        Args: { p_fair_id: number; p_rules: Json }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never

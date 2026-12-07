@@ -8,6 +8,7 @@ import { Logo } from '../../components/Logo'
 import { PageHeader } from '../../components/PageHeader'
 import { useAuth } from '../auth/useAuth'
 import { BackgroundPicker } from './BackgroundPicker'
+import { DeleteAccount } from './DeleteAccount'
 
 const PROVIDER_LABEL: Record<LoginProvider, string | null> = {
   email: null,
@@ -57,6 +58,8 @@ export function MePage() {
       <button type="button" className="btn btn-outline btn-block" onClick={logout}>
         로그아웃
       </button>
+
+      <DeleteAccount />
 
       <footer style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 24 }}>
         <Logo height={24} />

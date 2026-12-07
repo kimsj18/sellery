@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from './client'
 import { AppError, check, toAppError, toOAuthError } from './errors'
+import { removeAllMyPhotos } from './photos'
 import type { LoginProvider, Profile, SocialProvider } from './types'
 
 export type { Session }
@@ -37,6 +38,42 @@ export function clearLoginRedirectError(): void {
 export async function signOut(): Promise<void> {
   const { error } = await supabase.auth.signOut()
   if (error) throw toAppError(error)
+}
+
+/**
+ * 회원 탈퇴. 되돌릴 수 없어요.
+ * 1) 올린 사진을 지우고 2) DB가 내 장부·팀 정리·로그인 계정을 한 번에 지운 뒤(delete_my_account)
+ * 3) 이 기기의 로그인을 지워요. 계정이 없어져서 서버 로그아웃은 안 해요.
+ */
+export async function deleteMyAccount(): Promise<void> {
+  const { data } = await supabase.auth.getSession()
+  const authId = data.session?.user.id
+  if (!authId) throw new AppError('로그인이 풀렸어요. 다시 로그인한 뒤 탈퇴해 주세요.')
+
+  await removeAllMyPhotos(authId)
+  const { error } = await supabase.rpc('delete_my_account')
+  if (error) throw toAppError(error)
+
+  // 로그인 화면에서 "탈퇴했어요"를 한 번 보여 줘요.
+  try {
+    sessionStorage.setItem(NOTICE_KEY, '탈퇴했어요. 기록은 모두 지웠어요. 그동안 써 주셔서 고마워요.')
+  } catch {
+    // 못 남겨도 탈퇴는 끝났어요.
+  }
+  await supabase.auth.signOut({ scope: 'local' })
+}
+
+const NOTICE_KEY = 'sellery.notice'
+
+/** 로그인 화면에 한 번만 보여 줄 안내 (탈퇴 뒤). 읽으면 지워요. */
+export function takeLoginNotice(): string | null {
+  try {
+    const notice = sessionStorage.getItem(NOTICE_KEY)
+    sessionStorage.removeItem(NOTICE_KEY)
+    return notice
+  } catch {
+    return null
+  }
 }
 
 export async function getSession(): Promise<Session | null> {

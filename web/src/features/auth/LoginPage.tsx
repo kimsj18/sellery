@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { clearLoginRedirectError, readLoginRedirectError } from '../../api/auth'
+import { clearLoginRedirectError, readLoginRedirectError, takeLoginNotice } from '../../api/auth'
 import { isConfigured } from '../../api/client'
 import { AuthBrand } from './AuthBrand'
 import { SocialButtons } from './SocialButtons'
@@ -11,6 +11,8 @@ import { SocialButtons } from './SocialButtons'
 export function LoginPage() {
   // 카카오·구글 로그인에 실패하고 돌아오면 주소에 에러가 붙어 와요.
   const [redirectError] = useState(() => readLoginRedirectError()?.message ?? null)
+  // 탈퇴하고 넘어왔을 때 한 번 보여 주는 안내
+  const [notice] = useState(() => takeLoginNotice())
 
   useEffect(() => {
     if (redirectError) clearLoginRedirectError()
@@ -22,6 +24,12 @@ export function LoginPage() {
 
       {!isConfigured && (
         <p className="form-error">Supabase 연결 설정이 없어요. web/.env.local을 채운 뒤 다시 켜 주세요.</p>
+      )}
+
+      {notice && (
+        <p className="card muted" role="status" style={{ fontSize: 14, textAlign: 'center' }}>
+          {notice}
+        </p>
       )}
 
       <section className="card form" style={{ padding: '22px 20px 20px' }}>

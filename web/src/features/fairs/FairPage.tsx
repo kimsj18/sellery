@@ -163,7 +163,7 @@ function FairView({ fair }: { fair: FairDetail }) {
         )}
 
         {groups.map((group) => (
-          <OwnerCard key={group.key} group={group} />
+          <OwnerCard key={group.key} group={group} fair={fair} />
         ))}
       </section>
 
@@ -184,7 +184,19 @@ function FairView({ fair }: { fair: FairDetail }) {
 }
 
 /** 한 사람 카드: 판매액 + 품목별 팔림/가져감 */
-function OwnerCard({ group }: { group: OwnerGroup }) {
+/** 사면 증정 한 줄: "테스트굿즈 ×2, 엽서" */
+function giftText(fair: FairDetail, item: FairItem): string | null {
+  const parts = fair.giftRules
+    .filter((r) => r.kind === item.kind && r.itemId === item.itemId)
+    .map((r) => {
+      const gift = fair.items.find((i) => i.kind === r.giftKind && i.itemId === r.giftItemId)
+      return gift ? `${gift.name}${r.quantity > 1 ? ` ×${r.quantity}` : ''}` : null
+    })
+    .filter(Boolean)
+  return parts.length ? parts.join(', ') : null
+}
+
+function OwnerCard({ group, fair }: { group: OwnerGroup; fair: FairDetail }) {
   const total = sum(group.items)
   return (
     <article className="card">
@@ -210,6 +222,11 @@ function OwnerCard({ group }: { group: OwnerGroup }) {
                 {won(item.unitPrice)}
                 {item.sample > 0 && ` · 샘플북 ${num(item.sample)}권`}
               </span>
+              {giftText(fair, item) && (
+                <span className="muted" style={{ fontSize: 12 }}>
+                  사면 증정: {giftText(fair, item)}
+                </span>
+              )}
             </div>
             <span className="num" style={{ fontSize: 14, whiteSpace: 'nowrap', textAlign: 'right' }}>
               <span className={item.sold + item.gift >= item.brought ? 'warn-text' : undefined}>

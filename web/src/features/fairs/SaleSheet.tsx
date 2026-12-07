@@ -14,6 +14,9 @@ import { ItemThumb } from './ItemThumb'
 export function SaleSheet({
   lines,
   paymentMethods,
+  maxOf,
+  reasonOf,
+  warnings,
   pending,
   error,
   onChange,
@@ -24,6 +27,12 @@ export function SaleSheet({
   lines: CartLine[]
   /** 페어에서 받는 결제 방법 (없으면 안 물어봐요) */
   paymentMethods: PaymentMethod[]
+  /** 이 줄을 늘릴 수 있는 최대 개수 (남은 수량 안에서) */
+  maxOf: (line: CartLine) => number
+  /** 증정 줄이 왜 담겼는지 ("테스트 사면") */
+  reasonOf: (line: CartLine) => string | null
+  /** 사면 증정을 다 못 담은 것 */
+  warnings: string[]
   pending: boolean
   error: string | null
   onChange: (line: CartLine, patch: { quantity?: number; gift?: boolean }) => void
@@ -71,16 +80,17 @@ export function SaleSheet({
 
         <ul className="plain-list">
           {lines.map((line) => {
-            const left = Math.max(0, line.item.brought - line.item.sold - line.item.gift)
-            const giftId = `gift-${line.item.kind}-${line.item.itemId}`
+            const key = `${line.item.kind}-${line.item.itemId}-${line.gift ? 'gift' : 'sale'}`
+            const giftId = `gift-${key}`
+            const reason = reasonOf(line)
             return (
-              <li key={`${line.item.kind}-${line.item.itemId}`} className="sheet-line">
+              <li key={key} className="sheet-line">
                 <div className="sheet-line-head">
                   <ItemThumb kind={line.item.kind} url={line.item.photoUrl} />
                   <span className="sheet-name">
                     <span className={line.item.kind === 'book' ? 'book-title' : undefined}>{line.item.name}</span>
                     <span className="muted num sheet-unit">
-                      {line.gift ? '증정 · 0원' : `${won(line.item.unitPrice)} × ${num(line.quantity)}`}
+                      {line.gift ? `증정 · 0원${reason ? ` · ${reason}` : ''}` : `${won(line.item.unitPrice)} × ${num(line.quantity)}`}
                     </span>
                   </span>
                   <span className="num sheet-amount">{line.gift ? '증정' : won(lineAmount(line))}</span>
@@ -106,7 +116,7 @@ export function SaleSheet({
                   <Stepper
                     label={line.item.name}
                     min={1}
-                    max={left}
+                    max={maxOf(line)}
                     value={line.quantity}
                     onChange={(quantity) => onChange(line, { quantity })}
                   />
@@ -115,6 +125,12 @@ export function SaleSheet({
             )
           })}
         </ul>
+
+        {warnings.map((w) => (
+          <p key={w} className="warn-text sheet-warning">
+            {w}
+          </p>
+        ))}
 
         {needPayment && (
           <div className="field">

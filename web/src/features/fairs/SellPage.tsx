@@ -3,13 +3,29 @@ import { Link, useParams } from 'react-router'
 import { toAppError } from '../../api/errors'
 import type { FairDetail, FairItem, PaymentMethod } from '../../api/types'
 import { Icon } from '../../components/Icon'
+import { ListTools } from '../../components/ListTools'
 import { PageHeader } from '../../components/PageHeader'
 import { num, PAYMENT_LABEL, periodDots, timeLabel, won } from '../../lib/format'
+import { useViewMode } from '../../lib/useViewMode'
 import { useAuth } from '../auth/useAuth'
 import { CartBar } from './CartBar'
-import { lineAmount, type CartLine } from './cart'
+import {
+  addSale,
+  cartKey,
+  cartLines,
+  giftReason,
+  giftShortages,
+  inCart,
+  itemKey,
+  lineAmount,
+  moveLine,
+  room,
+  type Cart,
+  type CartLine,
+} from './cart'
 import { useCancelFairSale, useFair, useRegisterFairSale } from './hooks'
 import { SaleSheet } from './SaleSheet'
+import { SellRow } from './SellRow'
 import { SellTile } from './SellTile'
 
 /**
@@ -18,6 +34,7 @@ import { SellTile } from './SellTile'
  * 2026-12-07 사용자: "판매등록을 해서 뭐뭐를 팔았는지 그리고 시간도 찍혀야되",
  *  "결제방법은 페어를 만들때 미리 선택하고 판매등록할때 그중에 고를수 있게",
  *  "굿즈 증정도 있는데", "판매등록이 너무 이상해" → 확인 창 + 줄마다 증정 체크
+ * 페어에 "사면 증정"을 붙여 둔 책·굿즈를 담으면 증정 줄도 같이 담겨요(2026-12-08).
  */
 export function SellPage() {
   const { fairId } = useParams()
@@ -44,7 +61,6 @@ function SellLoader({ fairId }: { fairId: number }) {
 
 const ALL = 'all'
 const ownerKey = (item: FairItem) => (item.ownerUserId === null ? 'unknown' : String(item.ownerUserId))
-const itemKey = (item: { kind: FairItem['kind']; itemId: number }) => `${item.kind}-${item.itemId}`
 
 /** 방금 등록한 판매 (아래 막대에 보여 주고 취소할 수 있게) */
 interface DoneSale {
@@ -74,9 +90,10 @@ function SellView({ fair }: { fair: FairDetail }) {
   const register = useRegisterFairSale(fair.fairId)
   const cancel = useCancelFairSale(fair.fairId)
   const [filter, setFilter] = useState(ALL)
-  /** 이번 판매에 담은 것: itemKey → 개수·증정 */
-  const [cart, setCart] = useState<Record<string, { quantity: number; gift: boolean }>>({})
+  /** 이번 판매에 담은 것 (판매 줄·증정 줄 따로) */
+  const [cart, setCart] = useState<Cart>({})
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [view, setView] = useViewMode('fair-sell', 'gallery')
   const [done, setDone] = useState<DoneSale | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -92,35 +109,29 @@ function SellView({ fair }: { fair: FairDetail }) {
   const shown = filter === ALL ? fair.items : fair.items.filter((i) => ownerKey(i) === filter)
   const all = totals(fair.items)
   const part = totals(shown)
-  const lines: CartLine[] = fair.items
-    .filter((i) => cart[itemKey(i)])
-    .map((item) => ({ item, quantity: cart[itemKey(item)].quantity, gift: cart[itemKey(item)].gift }))
+  const lines: CartLine[] = cartLines(cart, fair)
 
-  /** 타일: 하나 담기(+1) / 하나 빼기(−1) */
+  /** 타일: 하나 담기(+1) / 하나 빼기(−1). 사면 증정도 같이 담기거나 빠져요 */
   function change(item: FairItem, delta: 1 | -1) {
     setError(null)
     setDone(null)
     if (delta === 1) navigator.vibrate?.(15) // 안드로이드 폰은 짧게 떨려요
-    setCart((c) => {
-      const key = itemKey(item)
-      const quantity = (c[key]?.quantity ?? 0) + delta
-      const next = { ...c }
-      if (quantity > 0) next[key] = { quantity, gift: c[key]?.gift ?? false }
-      else delete next[key]
-      return next
-    })
+    setCart((c) => addSale(c, fair, item, delta))
   }
 
-  /** 확인 창: 개수·증정 고치기 / 줄 빼기 */
+  /** 확인 창: 개수 고치기 / 증정 체크 바꾸기 / 줄 빼기 */
   function changeLine(line: CartLine, patch: { quantity?: number; gift?: boolean }) {
     setError(null)
-    setCart((c) => ({ ...c, [itemKey(line.item)]: { quantity: line.quantity, gift: line.gift, ...patch } }))
+    setCart((c) => {
+      if (patch.gift !== undefined) return moveLine(c, line, patch.gift)
+      return patch.quantity ? { ...c, [cartKey(line.item, line.gift)]: patch.quantity } : c
+    })
   }
   function removeLine(line: CartLine) {
     setError(null)
     setCart((c) => {
       const next = { ...c }
-      delete next[itemKey(line.item)]
+      delete next[cartKey(line.item, line.gift)]
       if (Object.keys(next).length === 0) setSheetOpen(false)
       return next
     })
@@ -201,18 +212,38 @@ function SellView({ fair }: { fair: FairDetail }) {
           <p>가져온 책·굿즈가 없어요. 페어 화면에서 먼저 가져올 것을 골라 주세요.</p>
         </div>
       ) : (
-        <div className="sell-grid">
-          {shown.map((item) => (
-            <SellTile
-              key={itemKey(item)}
-              item={item}
-              inCart={cart[itemKey(item)]?.quantity ?? 0}
-              showOwner={filter === ALL && owners.length > 1}
-              onAdd={() => change(item, 1)}
-              onRemove={() => change(item, -1)}
-            />
-          ))}
-        </div>
+        <>
+          <ListTools view={view} onView={setView} />
+          {view === 'gallery' ? (
+            <div className="sell-grid">
+              {shown.map((item) => (
+                <SellTile
+                  key={itemKey(item)}
+                  item={item}
+                  inCart={inCart(cart, item, false)}
+                  giftInCart={inCart(cart, item, true)}
+                  showOwner={filter === ALL && owners.length > 1}
+                  onAdd={() => change(item, 1)}
+                  onRemove={() => change(item, -1)}
+                />
+              ))}
+            </div>
+          ) : (
+            <ul className="card plain-list sell-list" aria-label="가져온 책·굿즈">
+              {shown.map((item) => (
+                <SellRow
+                  key={itemKey(item)}
+                  item={item}
+                  inCart={inCart(cart, item, false)}
+                  giftInCart={inCart(cart, item, true)}
+                  showOwner={filter === ALL && owners.length > 1}
+                  onAdd={() => change(item, 1)}
+                  onRemove={() => change(item, -1)}
+                />
+              ))}
+            </ul>
+          )}
+        </>
       )}
 
       {lines.length > 0 ? (
@@ -267,6 +298,9 @@ function SellView({ fair }: { fair: FairDetail }) {
         <SaleSheet
           lines={lines}
           paymentMethods={fair.paymentMethods}
+          maxOf={(line) => line.quantity + room(cart, line.item)}
+          reasonOf={(line) => (line.gift ? giftReason(cart, fair, line.item) : null)}
+          warnings={giftShortages(cart, fair)}
           pending={register.isPending}
           error={error}
           onChange={changeLine}
