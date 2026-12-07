@@ -191,6 +191,10 @@ export interface Goods {
   goodsId: number
   name: string
   price: number
+  /** 카테고리(예: 엽서). 같은 이름끼리 목록에서 묶어요. 없으면 null */
+  category: string | null
+  /** 만든 수량 */
+  made: number
   /** 사진 주소. 없으면 null */
   photoUrl: string | null
   /** 내 재고. 목록에서만 채워요 */
@@ -200,6 +204,8 @@ export interface Goods {
 export interface GoodsInput {
   name: string
   price: number
+  category: string | null
+  made: number
 }
 
 export interface NewGoods extends GoodsInput {
@@ -245,6 +251,8 @@ export interface FairItem {
   refId: number
   name: string
   photoUrl: string | null
+  /** 굿즈 카테고리(예: 엽서). 책·카테고리 없는 굿즈는 null */
+  category: string | null
   /** 주인(가입자 ID). 팀을 나간 사람의 책처럼 볼 수 없으면 null */
   ownerUserId: number | null
   ownerNickname: string

@@ -9,11 +9,17 @@ import { ReorderList } from '../../components/ReorderList'
 import { won } from '../../lib/format'
 import { useViewMode } from '../../lib/useViewMode'
 import { ItemThumb } from '../fairs/ItemThumb'
+import type { Goods } from '../../api/types'
+import { groupByCategory } from './category'
 import { GoodsCard } from './GoodsCard'
+import { GoodsGroup } from './GoodsGroup'
 import { GoodsRow } from './GoodsRow'
 import { useGoodsList, useReorderGoods } from './hooks'
 
-/** 내 굿즈 (/goods): 갤러리(사진 타일) 또는 리스트. 순서는 [순서 바꾸기]로. */
+/**
+ * 내 굿즈 (/goods): 갤러리(사진 타일) 또는 리스트. 순서는 [순서 바꾸기]로.
+ * 카테고리를 쓴 굿즈가 있으면 카테고리별로 묶고, 묶음마다 몇 종인지와 재고 합계를 보여 줘요(2026-12-08).
+ */
 export function GoodsPage() {
   const { data: goods, isPending, error, refetch } = useGoodsList()
   const [view, setView] = useViewMode('goods', 'gallery')
@@ -79,17 +85,34 @@ export function GoodsPage() {
       {goods && goods.length > 0 && !reordering && (
         <>
           <ListTools onReorder={goods.length > 1 ? () => setReordering(true) : undefined} view={view} onView={setView} />
-          {view === 'gallery' ? (
-            <div className="goods-grid">
-              {goods.map((g) => (
-                <GoodsCard key={g.goodsId} goods={g} />
-              ))}
-            </div>
-          ) : (
-            goods.map((g) => <GoodsRow key={g.goodsId} goods={g} />)
-          )}
+          {goods.some((g) => g.category)
+            ? groupByCategory(goods).map((group) => (
+                <GoodsGroup key={group.category ?? ''} category={group.category} goods={group.goods}>
+                  <GoodsItems goods={group.goods} view={view} />
+                </GoodsGroup>
+              ))
+            : <GoodsItems goods={goods} view={view} />}
         </>
       )}
+    </div>
+  )
+}
+
+/** 굿즈 타일 모음(갤러리) 또는 줄 모음(리스트) */
+function GoodsItems({ goods, view }: { goods: Goods[]; view: 'gallery' | 'list' }) {
+  if (view === 'gallery')
+    return (
+      <div className="goods-grid">
+        {goods.map((g) => (
+          <GoodsCard key={g.goodsId} goods={g} />
+        ))}
+      </div>
+    )
+  return (
+    <div className="goods-rows">
+      {goods.map((g) => (
+        <GoodsRow key={g.goodsId} goods={g} />
+      ))}
     </div>
   )
 }

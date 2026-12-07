@@ -337,6 +337,77 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.goods-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+  font-size: 13px;
+}
+
+/* 굿즈 카테고리 묶음: 머리줄(이름 · 몇 종 · 재고 합계) */
+.goods-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.goods-group + .goods-group {
+  margin-top: 8px;
+}
+
+.goods-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px 8px;
+  border-bottom: 1px dashed var(--line-strong);
+}
+
+.goods-group-title {
+  margin: 0;
+  font-family: var(--f-book);
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.goods-group-head .num {
+  flex-shrink: 0;
+  font-family: var(--f-num);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.goods-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* 고르기 버튼 줄 (굿즈 카테고리) */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.check-pill[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--leaf-soft);
+  color: var(--ink);
+}
+
+/* [저장하고 하나 더] 뒤 안내 */
+.added-note {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
 /* 책 갤러리: 표지 비율, 표지가 없으면 제목 */
 .goods-photo.cover-tall {
   aspect-ratio: 3 / 4;
@@ -735,6 +806,57 @@ textarea {
   color: var(--muted);
 }
 
+/* 가져오기: 카테고리 묶음 (엽서 4종) */
+.bring-group-thumb {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.bring-group-items {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bring-group-item {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bring-item-head {
+  flex: 1;
+  min-width: 150px;
+}
+
+.bring-item-head .thumb {
+  width: 32px;
+  height: 32px;
+}
+
+.bring-item-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.bring-item-note {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.bring-item-price {
+  width: 120px;
+}
+
 /* 가져오기: 사면 증정 */
 .gift-picks {
   display: flex;
@@ -787,6 +909,91 @@ textarea {
 
 .sell-tile {
   position: relative;
+}
+
+/* 카테고리 폴더 타일: 사진 4장을 2×2로 */
+.sell-folder-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-auto-rows: 1fr;
+  gap: 2px;
+  place-items: stretch;
+}
+
+.sell-folder-photos[data-count='2'] {
+  grid-template-rows: 1fr;
+}
+
+.sell-folder-photos img,
+.sell-folder-blank {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+}
+
+.sell-folder-blank {
+  display: grid;
+  place-items: center;
+  background: var(--card);
+  color: var(--muted);
+}
+
+.sell-folder-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.sell-folder-name svg,
+.sell-folder-row > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+/* 리스트의 폴더 줄: 작은 그림 + 몇 종 */
+.sell-folder-thumb {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.sell-folder-n {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--card);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}
+
+/* 열린 폴더 머리줄: ← 엽서 4종 ... [갤러리|리스트] */
+.folder-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folder-head .list-tools {
+  flex: 1;
+}
+
+.folder-back {
+  gap: 6px;
+  padding-left: 4px;
+  font-size: 16px;
+}
+
+.folder-name {
+  font-weight: 700;
+  color: var(--ink);
 }
 
 .sell-main {

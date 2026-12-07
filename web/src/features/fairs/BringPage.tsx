@@ -1,15 +1,18 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toAppError } from '../../api/errors'
-import type { BookSummary, FairDetail, FairItem, FairItemKind, Goods, MyFairItemsSave } from '../../api/types'
-import { Icon } from '../../components/Icon'
+import type { BookSummary, FairDetail, FairItemKind, Goods, MyFairItemsSave } from '../../api/types'
 import { PageHeader } from '../../components/PageHeader'
 import { Stepper } from '../../components/Stepper'
 import { num, numberOrNull } from '../../lib/format'
 import { useBooks } from '../books/hooks'
 import { useGoodsList } from '../goods/hooks'
+import { usedOf, type GiftPick, type PickRow } from './bring'
+import { BringGroup } from './BringGroup'
+import { GiftPicks } from './GiftPicks'
 import { useFair, useSaveMyFairItems } from './hooks'
 import { ItemThumb } from './ItemThumb'
+import { groupInPlace } from './sellGroups'
 
 /**
  * 내 책·굿즈 고르기(/fairs/:fairId/bring): 체크하고 가져갈 수량·판매가를 적어요.
@@ -17,6 +20,7 @@ import { ItemThumb } from './ItemThumb'
  * 2026-12-07 사용자: "페어에서도 샘플북 체크할수 있게", "샘플북 재고에서 빼야지"
  * 책·굿즈마다 "사면 증정"을 붙일 수 있어요: 1개 팔릴 때마다 같이 나가는 책·굿즈와 개수. 여러 개 붙여도 돼요.
  * 2026-12-08 사용자: "이거를 사면 굿즈증정이 있단말이야", "여러개일수도 있으니까 열어놔", "책/굿즈 둘다"
+ * 같은 카테고리 굿즈(예: 엽서 4종)는 묶음으로 보여 줘요. 묶음을 체크하면 4종이 같이 체크돼요(BringGroup).
  */
 export function BringPage() {
   const { fairId } = useParams()
@@ -45,31 +49,6 @@ function BringLoader({ fairId }: { fairId: number }) {
   )
 }
 
-/** 고르기 화면의 한 줄 */
-interface PickRow {
-  key: string
-  kind: FairItemKind
-  refId: number
-  name: string
-  photoUrl: string | null
-  /** 책은 내 재고, 굿즈는 null(수량을 안 세요) */
-  stock: number | null
-  /** 이 페어에 이미 넣은 줄 */
-  existing: FairItem | null
-  checked: boolean
-  brought: number
-  /** 샘플북 권수 (책만). "샘플북도 가져감"을 켰을 때만 저장해요 */
-  sample: number
-  price: string
-  /** 사면 증정: 같이 주는 줄(다른 줄의 key)과 1개당 개수 */
-  gifts: GiftPick[]
-}
-
-interface GiftPick {
-  target: string
-  quantity: number
-}
-
 const rowKey = (kind: FairItemKind, refId: number) => `${kind}-${refId}`
 
 function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow[] {
@@ -84,7 +63,15 @@ function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow
       return keyOf(r.kind, r.itemId) === key && target ? [{ target, quantity: r.quantity }] : []
     })
   const find = (kind: FairItemKind, refId: number) => fair.items.find((i) => i.kind === kind && i.refId === refId) ?? null
-  const row = (kind: FairItemKind, refId: number, name: string, photoUrl: string | null, price: number, stock: number | null) => {
+  const row = (
+    kind: FairItemKind,
+    refId: number,
+    name: string,
+    photoUrl: string | null,
+    price: number,
+    stock: number | null,
+    category: string | null = null,
+  ) => {
     const existing = find(kind, refId)
     const key = rowKey(kind, refId)
     return {
@@ -92,6 +79,7 @@ function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow
       kind,
       refId,
       name,
+      category,
       photoUrl,
       stock,
       existing,
@@ -104,7 +92,7 @@ function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow
   }
   return [
     ...books.map((b) => row('book', b.bookId, b.title, b.coverUrl, b.price, b.stock)),
-    ...goods.map((g) => row('goods', g.goodsId, g.name, g.photoUrl, g.price, null)),
+    ...goods.map((g) => row('goods', g.goodsId, g.name, g.photoUrl, g.price, null, g.category)),
   ]
 }
 
@@ -125,6 +113,9 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
 
   const update = (key: string, patch: Partial<PickRow>) =>
     setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+  /** 여러 줄을 한 번에 (카테고리 묶음) */
+  const updateMany = (patches: Record<string, Partial<PickRow>>) =>
+    setRows((list) => list.map((r) => (patches[r.key] ? { ...r, ...patches[r.key] } : r)))
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -204,15 +195,25 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
               등록한 굿즈가 없어요. <Link to="/goods/new">굿즈 등록하기</Link>
             </p>
           ) : (
-            goodsRows.map((r) => (
-              <PickRowView
-                key={r.key}
-                row={r}
-                withSample={false}
-                targets={chosen}
-                onChange={(patch) => update(r.key, patch)}
-              />
-            ))
+            groupInPlace(goodsRows, (r) => r.category).map((g) =>
+              g.type === 'group' ? (
+                <BringGroup
+                  key={`group-${g.category}`}
+                  category={g.category}
+                  rows={g.items}
+                  targets={chosen}
+                  onChange={updateMany}
+                />
+              ) : (
+                <PickRowView
+                  key={g.item.key}
+                  row={g.item}
+                  withSample={false}
+                  targets={chosen}
+                  onChange={(patch) => update(g.item.key, patch)}
+                />
+              ),
+            )
           )}
         </section>
 
@@ -271,7 +272,7 @@ function PickRowView({
   onChange: (patch: Partial<PickRow>) => void
 }) {
   // 판 것 + 증정한 것 (이보다 적게 가져갈 수는 없어요)
-  const sold = (row.existing?.sold ?? 0) + (row.existing?.gift ?? 0)
+  const sold = usedOf(row)
   const locked = sold > 0 // 팔리거나 증정한 기록이 있으면 뺄 수 없어요
   // 내 재고에는 이미 판 것과 저장해 둔 샘플북이 빠져 있어요. 더 가져갈 것만 비교해요.
   const need = Math.max(0, row.brought - sold) + (withSample ? row.sample : 0) - (row.existing?.sample ?? 0)
@@ -294,6 +295,11 @@ function PickRowView({
           <span className={row.kind === 'book' ? 'book-title' : undefined} style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
             {row.name}
           </span>
+          {row.category && (
+            <span className="muted" style={{ fontSize: 13 }}>
+              {row.category}
+            </span>
+          )}
           {row.stock !== null && (
             <span className={over && row.checked ? 'warn-text' : 'muted'} style={{ fontSize: 13 }}>
               {over && row.checked ? `내 재고(${num(row.stock)}부)보다 많아요` : `내 재고 ${num(row.stock)}부`}
@@ -332,7 +338,15 @@ function PickRowView({
         </div>
       )}
 
-      {row.checked && <GiftPicks row={row} targets={targets} onChange={(gifts) => onChange({ gifts })} />}
+      {row.checked && (
+        <GiftPicks
+          name={row.name}
+          selfKeys={[row.key]}
+          gifts={row.gifts}
+          targets={targets}
+          onChange={(gifts) => onChange({ gifts })}
+        />
+      )}
 
       {row.checked && withSample && (
         <div className="pick-body">
@@ -341,87 +355,6 @@ function PickRowView({
           </span>
           <Stepper label={`${row.name} 샘플북`} min={0} value={row.sample} onChange={(sample) => onChange({ sample })} />
         </div>
-      )}
-    </div>
-  )
-}
-
-/** 사면 증정: 이 줄이 1개 팔릴 때마다 같이 나가는 책·굿즈와 개수. 여러 개 붙일 수 있어요. */
-function GiftPicks({
-  row,
-  targets,
-  onChange,
-}: {
-  row: PickRow
-  targets: PickRow[]
-  onChange: (gifts: GiftPick[]) => void
-}) {
-  const checkedKeys = new Set(targets.map((t) => t.key))
-  // 빼 버린(체크 해제한) 것은 안 보여 주고 저장도 안 해요
-  const shown = row.gifts.filter((g) => checkedKeys.has(g.target))
-  const used = new Set(shown.map((g) => g.target))
-  // 새로 붙일 때: 아직 안 붙인 것 중 굿즈 → 책 → 같은 것(1+1) 순서로
-  const next =
-    targets.find((t) => !used.has(t.key) && t.key !== row.key && t.kind === 'goods') ??
-    targets.find((t) => !used.has(t.key) && t.key !== row.key) ??
-    targets.find((t) => !used.has(t.key))
-
-  const label = (t: PickRow) => (t.key === row.key ? `${t.name} (같은 것)` : t.name)
-  const set = (idx: number, patch: Partial<GiftPick>) =>
-    onChange(shown.map((g, i) => (i === idx ? { ...g, ...patch } : g)))
-
-  return (
-    <div className="gift-picks">
-      {shown.length > 0 && (
-        <span className="pick-label">
-          사면 증정 <span className="muted">· 1개 팔릴 때마다 같이 나가요</span>
-        </span>
-      )}
-      {shown.map((g, idx) => {
-        const options = targets.filter((t) => t.key === g.target || !used.has(t.key))
-        return (
-          <div className="gift-pick" key={g.target}>
-            <select
-              className="input gift-select"
-              aria-label={`${row.name} 사면 증정할 것`}
-              value={g.target}
-              onChange={(e) => set(idx, { target: e.target.value })}
-            >
-              {(['goods', 'book'] as const).map((kind) => {
-                const list = options.filter((t) => t.kind === kind)
-                return (
-                  list.length > 0 && (
-                    <optgroup key={kind} label={kind === 'book' ? '책' : '굿즈'}>
-                      {list.map((t) => (
-                        <option key={t.key} value={t.key}>
-                          {label(t)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )
-                )
-              })}
-            </select>
-            <Stepper label={`${row.name} 증정`} min={1} value={g.quantity} onChange={(quantity) => set(idx, { quantity })} />
-            <button
-              type="button"
-              className="icon-btn gift-remove"
-              aria-label={`${row.name} 증정 빼기`}
-              onClick={() => onChange(shown.filter((_, i) => i !== idx))}
-            >
-              <Icon name="close" size={18} />
-            </button>
-          </div>
-        )
-      })}
-      {next && (
-        <button
-          type="button"
-          className="btn btn-ghost gift-add"
-          onClick={() => onChange([...shown, { target: next.key, quantity: 1 }])}
-        >
-          + {shown.length > 0 ? '증정 더 붙이기' : '사면 증정 붙이기'}
-        </button>
       )}
     </div>
   )

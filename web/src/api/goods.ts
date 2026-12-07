@@ -3,16 +3,25 @@ import { AppError, check, toAppError } from './errors'
 import { photoUrl, removePhoto, uploadPhoto } from './photos'
 import type { Goods, GoodsUpdate, NewGoods } from './types'
 
-// 굿즈: 사진·이름·가격. 팀원의 굿즈도 DB에서 보이지만(페어에 같이 넣으려고) 목록에는 내 것만 보여 줘요.
+// 굿즈: 사진·이름·가격·카테고리·만든 수량. 팀원의 굿즈도 DB에서 보이지만(페어에 같이 넣으려고) 목록에는 내 것만 보여 줘요.
 
-const COLUMNS = 'goods_id, name, price, photo_path'
+const COLUMNS = 'goods_id, name, price, photo_path, category, quantity'
 
-function toGoods(row: { goods_id: number; name: string; price: number; photo_path: string | null }): Goods {
+function toGoods(row: {
+  goods_id: number
+  name: string
+  price: number
+  photo_path: string | null
+  category: string | null
+  quantity: number
+}): Goods {
   return {
     goodsId: row.goods_id,
     name: row.name,
     price: row.price,
     photoUrl: row.photo_path ? photoUrl(row.photo_path) : null,
+    category: row.category,
+    made: row.quantity,
   }
 }
 
@@ -58,7 +67,13 @@ export async function createGoods(input: NewGoods): Promise<number> {
     const row = check(
       await supabase
         .from('goods')
-        .insert({ name: input.name, price: input.price, photo_path: photoPath })
+        .insert({
+          name: input.name,
+          price: input.price,
+          category: input.category,
+          quantity: input.made,
+          photo_path: photoPath,
+        })
         .select('goods_id')
         .single(),
     )
@@ -84,7 +99,13 @@ export async function updateGoods(input: GoodsUpdate): Promise<void> {
     const updated = check(
       await supabase
         .from('goods')
-        .update({ name: input.name, price: input.price, ...(changingPhoto ? { photo_path: newPath } : {}) })
+        .update({
+          name: input.name,
+          price: input.price,
+          category: input.category,
+          quantity: input.made,
+          ...(changingPhoto ? { photo_path: newPath } : {}),
+        })
         .eq('goods_id', input.goodsId)
         .select('goods_id'),
     )

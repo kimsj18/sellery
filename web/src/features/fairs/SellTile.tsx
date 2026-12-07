@@ -45,7 +45,11 @@ export function SellTile({
           )}
         </span>
         <span className={item.kind === 'book' ? 'sell-name book-title' : 'sell-name'}>{item.name}</span>
-        {showOwner && <span className="sell-owner">{item.ownerNickname}</span>}
+        {(item.category || showOwner) && (
+          <span className="sell-owner">
+            {[item.category, showOwner ? item.ownerNickname : null].filter(Boolean).join(' · ')}
+          </span>
+        )}
         <span className="sell-meta">
           <span className="num">{won(item.unitPrice)}</span>
           <span className={soldOut ? 'num warn-text' : 'num'}>

@@ -300,7 +300,7 @@ function BookForm({ book }: { book?: BookDetail }) {
               ? '사진 올리고 저장하는 중…'
               : '저장하는 중…'
             : book
-              ? '고친 내용 저장'
+              ? '수정한 내용 저장'
               : '책 등록하기'}
         </button>
 

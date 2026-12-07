@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toAppError } from '../../api/errors'
 import type { FairDetail, FairItem, PaymentMethod } from '../../api/types'
 import { Icon } from '../../components/Icon'
@@ -25,6 +25,8 @@ import {
 } from './cart'
 import { useCancelFairSale, useFair, useRegisterFairSale } from './hooks'
 import { SaleSheet } from './SaleSheet'
+import { SellFolder } from './SellFolder'
+import { fairCategory, groupInPlace, type Grouped } from './sellGroups'
 import { SellRow } from './SellRow'
 import { SellTile } from './SellTile'
 
@@ -35,6 +37,8 @@ import { SellTile } from './SellTile'
  *  "결제방법은 페어를 만들때 미리 선택하고 판매등록할때 그중에 고를수 있게",
  *  "굿즈 증정도 있는데", "판매등록이 너무 이상해" → 확인 창 + 줄마다 증정 체크
  * 페어에 "사면 증정"을 붙여 둔 책·굿즈를 담으면 증정 줄도 같이 담겨요(2026-12-08).
+ * 같은 카테고리 굿즈(예: 엽서 4종)는 폴더 하나로 묶고, 누르면 열려서 그 안에서 골라 담아요(2026-12-08).
+ * 열린 폴더는 주소(?folder=엽서)에 남겨서 폰의 뒤로가기로 닫혀요.
  */
 export function SellPage() {
   const { fairId } = useParams()
@@ -87,6 +91,9 @@ function totals(items: FairItem[]) {
 
 function SellView({ fair }: { fair: FairDetail }) {
   const { profile } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   const register = useRegisterFairSale(fair.fairId)
   const cancel = useCancelFairSale(fair.fairId)
   const [filter, setFilter] = useState(ALL)
@@ -110,6 +117,68 @@ function SellView({ fair }: { fair: FairDetail }) {
   const all = totals(fair.items)
   const part = totals(shown)
   const lines: CartLine[] = cartLines(cart, fair)
+  const showOwner = filter === ALL && owners.length > 1
+
+  // 카테고리 폴더. 열린 폴더가 지금 목록(사람 고르기)에 없으면 전체를 보여 줘요
+  const entries = groupInPlace(shown, fairCategory)
+  const openName = params.get('folder')
+  const folder = entries.flatMap((e) => (e.type === 'group' && e.category === openName ? [e] : []))[0]
+
+  function openFolder(category: string) {
+    setParams({ folder: category }, { state: { folderOpened: true } })
+  }
+  function closeFolder() {
+    // 이 화면에서 연 폴더면 뒤로가기와 똑같이, 주소로 바로 들어왔으면 주소만 지워요
+    if ((location.state as { folderOpened?: boolean } | null)?.folderOpened) navigate(-1)
+    else setParams({}, { replace: true })
+  }
+
+  const cartIn = (items: FairItem[], gift: boolean) => items.reduce((sum, i) => sum + inCart(cart, i, gift), 0)
+  const itemView = (item: FairItem) =>
+    view === 'gallery' ? (
+      <SellTile
+        key={itemKey(item)}
+        item={item}
+        inCart={inCart(cart, item, false)}
+        giftInCart={inCart(cart, item, true)}
+        showOwner={showOwner}
+        onAdd={() => change(item, 1)}
+        onRemove={() => change(item, -1)}
+      />
+    ) : (
+      <SellRow
+        key={itemKey(item)}
+        item={item}
+        inCart={inCart(cart, item, false)}
+        giftInCart={inCart(cart, item, true)}
+        showOwner={showOwner}
+        onAdd={() => change(item, 1)}
+        onRemove={() => change(item, -1)}
+      />
+    )
+  const entryView = (e: Grouped<FairItem>) =>
+    e.type === 'one' ? (
+      itemView(e.item)
+    ) : (
+      <SellFolder
+        key={`folder-${e.category}`}
+        category={e.category}
+        items={e.items}
+        view={view}
+        inCart={cartIn(e.items, false)}
+        giftInCart={cartIn(e.items, true)}
+        showOwner={showOwner}
+        onOpen={() => openFolder(e.category)}
+      />
+    )
+  const listOf = (nodes: ReactNode) =>
+    view === 'gallery' ? (
+      <div className="sell-grid">{nodes}</div>
+    ) : (
+      <ul className="card plain-list sell-list" aria-label="가져온 책·굿즈">
+        {nodes}
+      </ul>
+    )
 
   /** 타일: 하나 담기(+1) / 하나 빼기(−1). 사면 증정도 같이 담기거나 빠져요 */
   function change(item: FairItem, delta: 1 | -1) {
@@ -211,38 +280,23 @@ function SellView({ fair }: { fair: FairDetail }) {
         <div className="card empty">
           <p>가져온 책·굿즈가 없어요. 페어 화면에서 먼저 가져올 것을 골라 주세요.</p>
         </div>
+      ) : folder ? (
+        <>
+          <div className="folder-head">
+            <button type="button" className="btn btn-ghost folder-back" onClick={closeFolder} aria-label={`${folder.category} 닫기`}>
+              <Icon name="back" size={18} />
+              <span className="folder-name">{folder.category}</span>
+              <span className="muted num">{num(folder.items.length)}종</span>
+            </button>
+            <ListTools view={view} onView={setView} />
+          </div>
+          {/* 폴더 안에서는 카테고리를 또 쓰지 않아요 */}
+          {listOf(folder.items.map((item) => itemView({ ...item, category: null })))}
+        </>
       ) : (
         <>
           <ListTools view={view} onView={setView} />
-          {view === 'gallery' ? (
-            <div className="sell-grid">
-              {shown.map((item) => (
-                <SellTile
-                  key={itemKey(item)}
-                  item={item}
-                  inCart={inCart(cart, item, false)}
-                  giftInCart={inCart(cart, item, true)}
-                  showOwner={filter === ALL && owners.length > 1}
-                  onAdd={() => change(item, 1)}
-                  onRemove={() => change(item, -1)}
-                />
-              ))}
-            </div>
-          ) : (
-            <ul className="card plain-list sell-list" aria-label="가져온 책·굿즈">
-              {shown.map((item) => (
-                <SellRow
-                  key={itemKey(item)}
-                  item={item}
-                  inCart={inCart(cart, item, false)}
-                  giftInCart={inCart(cart, item, true)}
-                  showOwner={filter === ALL && owners.length > 1}
-                  onAdd={() => change(item, 1)}
-                  onRemove={() => change(item, -1)}
-                />
-              ))}
-            </ul>
-          )}
+          {listOf(entries.map(entryView))}
         </>
       )}
 

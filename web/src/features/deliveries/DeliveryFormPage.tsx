@@ -331,7 +331,7 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
             )}
           </div>
           <button type="submit" className="btn btn-primary btn-block" disabled={saving}>
-            {saving ? '저장하는 중…' : editing ? '고친 내용 저장' : `${label} 기록하기`}
+            {saving ? '저장하는 중…' : editing ? '수정한 내용 저장' : `${label} 기록하기`}
           </button>
         </div>
       </form>

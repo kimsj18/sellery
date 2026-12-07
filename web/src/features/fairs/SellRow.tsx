@@ -41,6 +41,7 @@ export function SellRow({
         <span className="sell-row-text">
           <span className={item.kind === 'book' ? 'sell-row-name book-title' : 'sell-row-name'}>{item.name}</span>
           <span className="sell-row-meta num">
+            {item.category && `${item.category} · `}
             {showOwner && `${item.ownerNickname ?? ''} · `}
             <span className={soldOut ? 'warn-text' : undefined}>
               {soldOut ? (item.gift > 0 ? '다 나감' : '다 팔림') : `남은 ${num(Math.max(0, left - inCart - giftInCart))}`}

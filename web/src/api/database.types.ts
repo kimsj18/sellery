@@ -442,6 +442,7 @@ export type Database = {
       }
       goods: {
         Row: {
+          category: string | null
           cost: number | null
           created_at: string
           goods_id: number
@@ -454,6 +455,7 @@ export type Database = {
           user_id: number
         }
         Insert: {
+          category?: string | null
           cost?: number | null
           created_at?: string
           goods_id?: never
@@ -466,6 +468,7 @@ export type Database = {
           user_id?: number
         }
         Update: {
+          category?: string | null
           cost?: number | null
           created_at?: string
           goods_id?: never

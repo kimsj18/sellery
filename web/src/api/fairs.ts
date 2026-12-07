@@ -70,7 +70,7 @@ export async function getFair(fairId: number): Promise<FairDetail> {
     .select(
       `${LIST_COLUMNS}, memo,
        books:fair_books(fair_book_id, book_id, brought_quantity, sold_quantity, gift_quantity, sample_quantity, unit_price, books(title, cover_path, user_id, users(nickname))),
-       goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, unit_price, goods(name, photo_path, user_id, users(nickname))),
+       goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, unit_price, goods(name, photo_path, category, user_id, users(nickname))),
        sales:fair_sales(count),
        gift_rules:fair_gift_rules(fair_gift_rule_id, fair_book_id, fair_goods_id, gift_fair_book_id, gift_fair_goods_id, quantity)`,
     )
@@ -86,6 +86,7 @@ export async function getFair(fairId: number): Promise<FairDetail> {
       refId: b.book_id,
       name: b.books?.title ?? '볼 수 없는 책',
       photoUrl: b.books?.cover_path ? photoUrl(b.books.cover_path) : null,
+      category: null,
       ownerUserId: b.books?.user_id ?? null,
       ownerNickname: b.books?.users?.nickname ?? '',
       brought: b.brought_quantity,
@@ -100,6 +101,7 @@ export async function getFair(fairId: number): Promise<FairDetail> {
       refId: g.goods_id,
       name: g.goods?.name ?? '볼 수 없는 굿즈',
       photoUrl: g.goods?.photo_path ? photoUrl(g.goods.photo_path) : null,
+      category: g.goods?.category ?? null,
       ownerUserId: g.goods?.user_id ?? null,
       ownerNickname: g.goods?.users?.nickname ?? '',
       brought: g.brought_quantity,
