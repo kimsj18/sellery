@@ -10,7 +10,7 @@ export function BookCard({ book, no }: { book: BookSummary; no: number }) {
   const printing = book.latestPrinting ? `${book.latestPrinting.edition}판 ${book.latestPrinting.printingNo}쇄 · ` : ''
 
   return (
-    <Link to={`/books/${book.bookId}/edit`} className="card card-link">
+    <Link to={`/books/${book.bookId}`} className="card card-link">
       <div className="card-meta">
         <span>No. {String(no).padStart(3, '0')}</span>
         <span>

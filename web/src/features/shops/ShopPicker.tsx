@@ -6,8 +6,19 @@ import { ShopForm } from './ShopForm'
 
 const NEW = 'new'
 
-/** 입고하기 화면에서 서점 고르기. 처음이면 그 자리에서 서점을 추가해요. */
-export function ShopPicker({ value, onChange }: { value: Shop | null; onChange: (shop: Shop) => void }) {
+/**
+ * 입고하기 화면에서 서점 고르기. 처음이면 그 자리에서 서점을 추가해요.
+ * invalid: 서점을 안 골라서 저장이 막혔을 때 빨갛게 보여 줘요.
+ */
+export function ShopPicker({
+  value,
+  onChange,
+  invalid = false,
+}: {
+  value: Shop | null
+  onChange: (shop: Shop) => void
+  invalid?: boolean
+}) {
   const { data: shops, isPending } = useShops()
   const [adding, setAdding] = useState(false)
   const noShops = shops?.length === 0
@@ -32,7 +43,9 @@ export function ShopPicker({ value, onChange }: { value: Shop | null; onChange: 
       <label htmlFor="shop-picker">서점</label>
       <select
         id="shop-picker"
-        className="input book-title"
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? 'shop-picker-error' : undefined}
+        className={`input book-title${invalid ? ' invalid' : ''}`}
         style={{ fontSize: 18, minHeight: 56 }}
         disabled={isPending}
         value={value?.shopId ?? ''}
@@ -52,10 +65,16 @@ export function ShopPicker({ value, onChange }: { value: Shop | null; onChange: 
         ))}
         <option value={NEW}>+ 새 서점 추가</option>
       </select>
+      {invalid && (
+        <span id="shop-picker-error" className="field-error">
+          서점을 골라 주세요
+        </span>
+      )}
       {value && (
         <span className="hint">
           기본 {DEAL_LABEL[value.dealType]}
           {value.supplyRate !== null ? ` · 공급률 ${value.supplyRate}%` : ' · 공급률 없음'}
+          {value.taxInvoice && ' · 세금계산서 발행'}
         </span>
       )}
     </div>

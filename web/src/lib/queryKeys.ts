@@ -5,12 +5,18 @@ export const queryKeys = {
   books: ['books'] as const,
   /** 책 하나 (고치기 화면) */
   book: (bookId: number) => ['book', bookId] as const,
-  /** 입고·반품 목록 */
+  /** 입고·반품 목록 (책·서점으로 좁힌 목록도 이 이름 아래라서 같이 새로 불러와요) */
   deliveries: ['deliveries'] as const,
+  /** 책이나 서점으로 좁힌 입고 목록 */
+  deliveriesOf: (filter: { bookId?: number; shopId?: number }) => ['deliveries', filter] as const,
   /** 입고 한 줄 (고치기 화면) */
   delivery: (deliveryId: number) => ['delivery', deliveryId] as const,
   /** 내 서점 목록 */
   shops: ['shops'] as const,
+  /** 서점 × 품목 수량 (전부) */
+  shopStock: ['shop-stock'] as const,
+  /** 서점 × 품목 수량 (서점이나 책으로 좁힌 것) */
+  shopStockOf: (filter: { bookId?: number; shopId?: number }) => ['shop-stock', filter] as const,
   /** 내 굿즈 목록 */
   goods: ['goods'] as const,
   /** 굿즈 하나 (고치기 화면) */

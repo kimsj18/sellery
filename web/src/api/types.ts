@@ -98,6 +98,8 @@ export interface Shop {
   name: string
   dealType: DealType
   supplyRate: number | null
+  /** 보통 세금계산서를 발행하는지 (입고하기 기본값) */
+  taxInvoice: boolean
   phone: string | null
   memo: string | null
 }
@@ -106,8 +108,29 @@ export interface NewShop {
   name: string
   dealType: DealType
   supplyRate: number | null
+  taxInvoice: boolean
   phone: string | null
   memo: string | null
+}
+
+/** 서점 × 품목 수량 (v_shop_stock). 남은 수량 = 위탁 입고 − 반품 − 정산 판매 */
+export interface ShopStock {
+  shopId: number
+  shopName: string
+  bookId: number | null
+  goodsId: number | null
+  itemName: string
+  consignIn: number
+  cashIn: number
+  returned: number
+  settled: number
+  remaining: number
+}
+
+/** 입고 기록을 책이나 서점으로 좁혀 볼 때 */
+export interface DeliveryFilter {
+  bookId?: number
+  shopId?: number
 }
 
 export interface Delivery {
@@ -121,7 +144,13 @@ export interface Delivery {
   dealType: DealType
   deliveredOn: string
   quantity: number
+  /** 같이 보낸 샘플(입고만). 내 재고에서만 빠져요. */
+  sampleQuantity: number
+  /** 입고할 때 서점 공급률을 그대로 저장해요. */
   supplyRate: number | null
+  taxInvoice: boolean
+  /** 정가 (공급가 계산용). 모르면 null */
+  price: number | null
   paidOn: string | null
   memo: string | null
 }
@@ -133,8 +162,9 @@ export interface NewDelivery {
   dealType: DealType
   deliveredOn: string
   supplyRate: number | null
+  taxInvoice: boolean
   memo: string | null
-  items: { bookId: number; quantity: number }[]
+  items: { bookId: number; quantity: number; sampleQuantity: number }[]
 }
 
 /** 입고·반품 한 줄 고치기 */
@@ -146,7 +176,9 @@ export interface DeliveryUpdate {
   dealType: DealType
   deliveredOn: string
   quantity: number
+  sampleQuantity: number
   supplyRate: number | null
+  taxInvoice: boolean
   memo: string | null
 }
 

@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { LoginPage } from '../features/auth/LoginPage'
 import { BookFormPage } from '../features/books/BookFormPage'
+import { BookPage } from '../features/books/BookPage'
 import { BooksPage } from '../features/books/BooksPage'
 import { BringPage } from '../features/fairs/BringPage'
 import { NewFairPage } from '../features/fairs/FairForm'
@@ -11,7 +12,9 @@ import { GoodsFormPage } from '../features/goods/GoodsFormPage'
 import { GoodsPage } from '../features/goods/GoodsPage'
 import { DeliveriesPage } from '../features/deliveries/DeliveriesPage'
 import { DeliveryFormPage } from '../features/deliveries/DeliveryFormPage'
+import { DeliveryPage } from '../features/deliveries/DeliveryPage'
 import { MePage } from '../features/me/MePage'
+import { ShopPage } from '../features/shops/ShopPage'
 import { ShopsPage } from '../features/shops/ShopsPage'
 import { TeamPage } from '../features/teams/TeamPage'
 import { TeamsPage } from '../features/teams/TeamsPage'
@@ -30,14 +33,17 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/books" replace /> },
       { path: 'books', element: <BooksPage /> },
       { path: 'books/new', element: <BookFormPage /> },
+      { path: 'books/:bookId', element: <BookPage /> },
       { path: 'books/:bookId/edit', element: <BookFormPage /> },
       { path: 'goods', element: <GoodsPage /> },
       { path: 'goods/new', element: <GoodsFormPage /> },
       { path: 'goods/:goodsId/edit', element: <GoodsFormPage /> },
       { path: 'deliveries', element: <DeliveriesPage /> },
       { path: 'deliveries/new', element: <DeliveryFormPage /> },
+      { path: 'deliveries/:deliveryId', element: <DeliveryPage /> },
       { path: 'deliveries/:deliveryId/edit', element: <DeliveryFormPage /> },
       { path: 'shops', element: <ShopsPage /> },
+      { path: 'shops/:shopId', element: <ShopPage /> },
       { path: 'fairs', element: <FairsPage /> },
       { path: 'fairs/new', element: <NewFairPage /> },
       { path: 'fairs/:fairId', element: <FairPage /> },

@@ -3,6 +3,7 @@ import { toAppError } from '../../api/errors'
 import type { DealType, Shop } from '../../api/types'
 import { DeleteButton } from '../../components/DeleteButton'
 import { Field } from '../../components/Field'
+import { MemoField } from '../../components/MemoField'
 import { Segmented } from '../../components/Segmented'
 import { numberOrNull, textOrNull } from '../../lib/format'
 import { useCreateShop, useDeleteShop, useUpdateShop } from './hooks'
@@ -29,6 +30,7 @@ export function ShopForm({
   const [name, setName] = useState(shop?.name ?? '')
   const [dealType, setDealType] = useState<DealType>(shop?.dealType ?? 'CONSIGN')
   const [supplyRate, setSupplyRate] = useState(shop?.supplyRate == null ? '' : String(shop.supplyRate))
+  const [taxInvoice, setTaxInvoice] = useState(shop?.taxInvoice ?? false)
   const [phone, setPhone] = useState(shop?.phone ?? '')
   const [memo, setMemo] = useState(shop?.memo ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -39,7 +41,14 @@ export function ShopForm({
     const rate = numberOrNull(supplyRate)
     if (!name.trim()) return setError('서점 이름을 적어 주세요.')
     if (rate !== null && (Number.isNaN(rate) || rate < 0 || rate > 100)) return setError('공급률은 0~100 사이 숫자예요.')
-    const input = { name: name.trim(), dealType, supplyRate: rate, phone: textOrNull(phone), memo: textOrNull(memo) }
+    const input = {
+      name: name.trim(),
+      dealType,
+      supplyRate: rate,
+      taxInvoice,
+      phone: textOrNull(phone),
+      memo: textOrNull(memo),
+    }
     try {
       const saved = shop
         ? await updateShop.mutateAsync({ shopId: shop.shopId, input })
@@ -83,6 +92,10 @@ export function ShopForm({
               { value: 'CASH', label: '현매' },
             ]}
           />
+          <label className="check-pill" style={{ alignSelf: 'flex-start' }}>
+            <input type="checkbox" checked={taxInvoice} onChange={(e) => setTaxInvoice(e.target.checked)} />
+            세금계산서 발행
+          </label>
         </div>
         <Field label="기본 공급률">
           {(id) => (
@@ -106,15 +119,7 @@ export function ShopForm({
         )}
       </Field>
       <Field label="메모">
-        {(id) => (
-          <input
-            id={id}
-            className="input"
-            placeholder="담당자, 정산일, 입고 조건 등"
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-          />
-        )}
+        {(id) => <MemoField id={id} placeholder="담당자, 정산일, 입고 조건 등" value={memo} onChange={setMemo} />}
       </Field>
       {error && (
         <p className="form-error" role="alert">

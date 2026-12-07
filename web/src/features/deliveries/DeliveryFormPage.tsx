@@ -5,9 +5,10 @@ import type { DealType, Delivery, DeliveryType, Shop } from '../../api/types'
 import { DeleteButton } from '../../components/DeleteButton'
 import { Field } from '../../components/Field'
 import { Icon } from '../../components/Icon'
+import { MemoField } from '../../components/MemoField'
 import { PageHeader } from '../../components/PageHeader'
 import { Segmented } from '../../components/Segmented'
-import { DELIVERY_LABEL, num, numberOrNull, textOrNull, today } from '../../lib/format'
+import { DELIVERY_LABEL, num, textOrNull, today } from '../../lib/format'
 import { useBooks } from '../books/hooks'
 import { useShops } from '../shops/hooks'
 import { ShopPicker } from '../shops/ShopPicker'
@@ -15,7 +16,13 @@ import { useCreateDeliveries, useDeleteDelivery, useDelivery, useUpdateDelivery 
 import { ItemRow, type DeliveryItem } from './ItemRow'
 
 let nextKey = 1
-const newItem = (bookId: number | null = null, quantity = 1): DeliveryItem => ({ key: nextKey++, bookId, quantity })
+/** 샘플은 "샘플도 보냄"을 켜면 1부부터 시작해요. */
+const newItem = (bookId: number | null = null, quantity = 1, sampleQuantity = 1): DeliveryItem => ({
+  key: nextKey++,
+  bookId,
+  quantity,
+  sampleQuantity,
+})
 
 /** 입고하기(/deliveries/new)와 입고 고치기(/deliveries/:deliveryId/edit)를 같이 해요. */
 export function DeliveryFormPage() {
@@ -35,7 +42,7 @@ function DeliveryEditLoader({ deliveryId }: { deliveryId: number }) {
   const problem = delivery?.bookId === null ? '굿즈 입고는 아직 고칠 수 없어요.' : error ?? shopsError
   return (
     <div className="page">
-      <PageHeader title="입고 고치기" back="/deliveries" />
+      <PageHeader title="입고 고치기" back={`/deliveries/${deliveryId}`} />
       {problem ? (
         <p className="form-error" role="alert">
           {typeof problem === 'string' ? problem : toAppError(problem).message}
@@ -60,33 +67,62 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
   const [shop, setShop] = useState<Shop | null>(initialShop)
   const [dealType, setDealType] = useState<DealType>(delivery?.dealType ?? 'CONSIGN')
   const [deliveredOn, setDeliveredOn] = useState(delivery?.deliveredOn ?? today())
-  const [supplyRate, setSupplyRate] = useState(delivery?.supplyRate == null ? '' : String(delivery.supplyRate))
+  // 샘플은 보낼 때도 있고 안 보낼 때도 있어서 평소엔 꺼 둬요.
+  const [withSample, setWithSample] = useState((delivery?.sampleQuantity ?? 0) > 0)
   const [items, setItems] = useState<DeliveryItem[]>(() => [
-    delivery ? newItem(delivery.bookId, delivery.quantity) : newItem(),
+    delivery ? newItem(delivery.bookId, delivery.quantity, delivery.sampleQuantity || 1) : newItem(),
   ])
+  // 세금계산서 발행 여부. 서점을 고르면 그 서점 기본값으로 채워요.
+  const [taxInvoice, setTaxInvoice] = useState(delivery?.taxInvoice ?? initialShop?.taxInvoice ?? false)
   const [memo, setMemo] = useState(delivery?.memo ?? '')
   const [error, setError] = useState<string | null>(null)
+  // 빠뜨린 칸: 빨갛게 보여 주고 그 칸으로 올라가요. (2026-12-07 사용자: "입력안한거 있으면 css적으로 보기 쉽게")
+  const [missingShop, setMissingShop] = useState(false)
+  const [missingItemKey, setMissingItemKey] = useState<number | null>(null)
   const saving = createDeliveries.isPending || updateDelivery.isPending
 
-  // 서점을 고르면 그 서점의 기본 거래 방식·공급률로 채워요.
+  // 서점을 고르면 그 서점의 기본 거래 방식·세금계산서 발행 여부로 채워요.
   function pickShop(s: Shop) {
     setShop(s)
     setDealType(s.dealType)
-    setSupplyRate(s.supplyRate === null ? '' : String(s.supplyRate))
+    setTaxInvoice(s.taxInvoice)
+    setMissingShop(false)
   }
 
-  // 고칠 때 "내 재고"는 이 기록을 빼기 전 수량으로 보여 줘요. (이미 보낸 부수가 재고에서 빠져 있어서)
+  /** 빠뜨린 칸으로 화면을 옮기고 커서를 둬요. */
+  function showMissing(elementId: string) {
+    const el = document.getElementById(elementId)
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el?.focus({ preventScroll: true })
+  }
+
+  // 공급률은 입력받지 않고 서점 설정을 그대로 저장해요. (2026-12-07 사용자: "서점에서 공급률을 설정하기에 입고하기에는 굳이 입력 안해도됨")
+  // 고칠 때 서점을 그대로 두면 그때 저장한 공급률을 지켜요. 나중에 서점 공급률을 바꿔도 지난 입고는 그대로예요.
+  const rate =
+    delivery && shop?.shopId === delivery.shopId
+      ? (delivery.supplyRate ?? shop.supplyRate)
+      : (shop?.supplyRate ?? null)
+
+  // 샘플은 입고에만 있어요.
+  const showSample = deliveryType === 'IN' && withSample
+
+  // 고칠 때 "내 재고"는 이 기록을 빼기 전 수량으로 보여 줘요. (이미 보낸 부수·샘플이 재고에서 빠져 있어서)
   const rowBooks = (books ?? []).map((b) =>
     delivery && b.bookId === delivery.bookId
-      ? { ...b, stock: b.stock + (delivery.deliveryType === 'IN' ? delivery.quantity : -delivery.quantity) }
+      ? {
+          ...b,
+          stock:
+            b.stock +
+            (delivery.deliveryType === 'IN' ? delivery.quantity + delivery.sampleQuantity : -delivery.quantity),
+        }
       : b,
   )
 
   const chosen = items.filter((i) => i.bookId !== null)
   const totalQuantity = chosen.reduce((sum, i) => sum + i.quantity, 0)
-  const rate = numberOrNull(supplyRate)
+  const totalSample = showSample ? chosen.reduce((sum, i) => sum + i.sampleQuantity, 0) : 0
   const supplyTotal =
-    rate !== null && !Number.isNaN(rate) && books
+    rate !== null && books
       ? chosen.reduce((sum, i) => {
           const price = books.find((b) => b.bookId === i.bookId)?.price ?? 0
           return sum + Math.round((i.quantity * price * rate) / 100)
@@ -97,12 +133,27 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
-    if (!shop) return setError('서점을 골라 주세요.')
-    if (chosen.length === 0) return setError('보낼 책을 골라 주세요.')
+    if (!shop) {
+      setMissingShop(true)
+      return showMissing('shop-picker')
+    }
+    if (chosen.length === 0) {
+      setMissingItemKey(items[0].key)
+      return showMissing(`item-${items[0].key}`)
+    }
     if (chosen.some((i) => !Number.isInteger(i.quantity) || i.quantity <= 0)) return setError('부수는 1 이상이에요.')
-    if (rate !== null && (Number.isNaN(rate) || rate < 0 || rate > 100)) return setError('공급률은 0~100 사이 숫자예요.')
+    if (showSample && chosen.some((i) => !Number.isInteger(i.sampleQuantity) || i.sampleQuantity < 0))
+      return setError('샘플은 0 이상이에요.')
 
-    const common = { shopId: shop.shopId, deliveryType, dealType, deliveredOn, supplyRate: rate, memo: textOrNull(memo) }
+    const common = {
+      shopId: shop.shopId,
+      deliveryType,
+      dealType,
+      deliveredOn,
+      supplyRate: rate,
+      taxInvoice,
+      memo: textOrNull(memo),
+    }
     try {
       if (delivery) {
         await updateDelivery.mutateAsync({
@@ -110,11 +161,18 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
           deliveryId: delivery.deliveryId,
           bookId: chosen[0].bookId!,
           quantity: chosen[0].quantity,
+          sampleQuantity: showSample ? chosen[0].sampleQuantity : 0,
         })
+        // 고친 다음에는 그 기록 보기로 돌아가요.
+        return navigate(`/deliveries/${delivery.deliveryId}`, { replace: true })
       } else {
         await createDeliveries.mutateAsync({
           ...common,
-          items: chosen.map((i) => ({ bookId: i.bookId!, quantity: i.quantity })),
+          items: chosen.map((i) => ({
+            bookId: i.bookId!,
+            quantity: i.quantity,
+            sampleQuantity: showSample ? i.sampleQuantity : 0,
+          })),
         })
       }
       navigate('/deliveries', { replace: true })
@@ -141,7 +199,10 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
 
   return (
     <div className="page">
-      <PageHeader title={editing ? `${label} 고치기` : `${label}하기`} back="/deliveries" />
+      <PageHeader
+        title={editing ? `${label} 고치기` : `${label}하기`}
+        back={delivery ? `/deliveries/${delivery.deliveryId}` : '/deliveries'}
+      />
 
       <form className="form" onSubmit={onSubmit}>
         <Segmented
@@ -154,7 +215,7 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
           ]}
         />
 
-        <ShopPicker value={shop} onChange={pickShop} />
+        <ShopPicker value={shop} onChange={pickShop} invalid={missingShop} />
 
         <div className="grid-2">
           <div className="field">
@@ -169,6 +230,10 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
                 { value: 'CASH', label: '현매' },
               ]}
             />
+            <label className="check-pill" style={{ alignSelf: 'flex-start' }}>
+              <input type="checkbox" checked={taxInvoice} onChange={(e) => setTaxInvoice(e.target.checked)} />
+              세금계산서 발행
+            </label>
           </div>
           <Field label={deliveryType === 'IN' ? '보낸 날' : '돌려받은 날'} required>
             {(id) => (
@@ -187,21 +252,12 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
         <section className="card" style={{ paddingTop: 10, paddingBottom: 4 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <h2 className="section-title">{deliveryType === 'IN' ? '보낼 책' : '돌려받은 책'}</h2>
-            <div className="input-suffix" style={{ width: 120 }}>
-              <label htmlFor="supply-rate" className="sr-only">
-                공급률
+            {deliveryType === 'IN' && (
+              <label className="check-pill">
+                <input type="checkbox" checked={withSample} onChange={(e) => setWithSample(e.target.checked)} />
+                샘플도 보냄
               </label>
-              <input
-                id="supply-rate"
-                className="input num"
-                inputMode="decimal"
-                placeholder="공급률"
-                style={{ minHeight: 40 }}
-                value={supplyRate}
-                onChange={(e) => setSupplyRate(e.target.value)}
-              />
-              <span>%</span>
-            </div>
+            )}
           </div>
           {items.map((item) => (
             <ItemRow
@@ -210,7 +266,12 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
               books={rowBooks}
               takenIds={takenIds}
               deliveryType={deliveryType}
-              onChange={(next) => setItems((list) => list.map((i) => (i.key === next.key ? next : i)))}
+              withSample={showSample}
+              invalid={item.key === missingItemKey}
+              onChange={(next) => {
+                if (next.bookId !== null && item.key === missingItemKey) setMissingItemKey(null)
+                setItems((list) => list.map((i) => (i.key === next.key ? next : i)))
+              }}
               onRemove={items.length > 1 ? () => setItems((list) => list.filter((i) => i.key !== item.key)) : undefined}
             />
           ))}
@@ -231,15 +292,7 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
         </section>
 
         <Field label="메모">
-          {(id) => (
-            <input
-              id={id}
-              className="input"
-              placeholder="담당자, 송장 번호 등"
-              value={memo}
-              onChange={(e) => setMemo(e.target.value)}
-            />
-          )}
+          {(id) => <MemoField id={id} placeholder="담당자, 송장 번호, 입고 조건 등" value={memo} onChange={setMemo} />}
         </Field>
 
         {error && (
@@ -263,11 +316,18 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
           <div className="summary">
             <span>
               {chosen.length}종 · <strong>{num(totalQuantity)}</strong>부
+              {totalSample > 0 && <span className="muted"> · 샘플 {num(totalSample)}부</span>}
             </span>
-            {supplyTotal !== null && (
+            {supplyTotal !== null ? (
               <span>
-                공급가 <strong style={{ fontSize: 17 }}>{num(supplyTotal)}</strong>원
+                <span className="muted num">{rate}%</span> 공급가 <strong style={{ fontSize: 17 }}>{num(supplyTotal)}</strong>원
               </span>
+            ) : (
+              shop && (
+                <span className="muted" style={{ fontSize: 13 }}>
+                  서점에 공급률을 정하면 공급가가 보여요
+                </span>
+              )
             )}
           </div>
           <button type="submit" className="btn btn-primary btn-block" disabled={saving}>

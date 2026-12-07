@@ -77,7 +77,7 @@ function BookEditLoader({ bookId }: { bookId: number }) {
   if (book) return <BookForm book={book} />
   return (
     <div className="page">
-      <PageHeader title="책 고치기" back="/books" />
+      <PageHeader title="책 고치기" back={`/books/${bookId}`} />
       {error ? (
         <p className="form-error" role="alert">
           {toAppError(error).message}
@@ -172,6 +172,8 @@ function BookForm({ book }: { book?: BookDetail }) {
           printingId: book.firstPrinting?.printingId ?? null,
           cover,
         })
+        // 고친 다음에는 책 보기로 돌아가요.
+        return navigate(`/books/${book.bookId}`, { replace: true })
       } else {
         await createBook.mutateAsync({ ...input, cover: cover === 'keep' ? null : cover })
       }
@@ -183,7 +185,7 @@ function BookForm({ book }: { book?: BookDetail }) {
 
   return (
     <div className="page">
-      <PageHeader title={book ? '책 고치기' : '책 등록'} back="/books" />
+      <PageHeader title={book ? '책 고치기' : '책 등록'} back={book ? `/books/${book.bookId}` : '/books'} />
 
       <form className="form" onSubmit={onSubmit}>
         <section className="card form">

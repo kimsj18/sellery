@@ -1,17 +1,18 @@
 import { supabase } from './client'
 import { AppError, check, toAppError } from './errors'
-import type { DealType, NewShop, Shop } from './types'
+import type { DealType, NewShop, Shop, ShopStock } from './types'
 
 type ShopRow = {
   shop_id: number
   name: string
   deal_type: string
   supply_rate: number | string | null
+  tax_invoice: boolean
   phone: string | null
   memo: string | null
 }
 
-const COLUMNS = 'shop_id, name, deal_type, supply_rate, phone, memo'
+const COLUMNS = 'shop_id, name, deal_type, supply_rate, tax_invoice, phone, memo'
 
 function toShop(r: ShopRow): Shop {
   return {
@@ -19,8 +20,20 @@ function toShop(r: ShopRow): Shop {
     name: r.name,
     dealType: r.deal_type as DealType,
     supplyRate: r.supply_rate === null ? null : Number(r.supply_rate),
+    taxInvoice: r.tax_invoice,
     phone: r.phone,
     memo: r.memo,
+  }
+}
+
+function shopColumns(input: NewShop) {
+  return {
+    name: input.name,
+    deal_type: input.dealType,
+    supply_rate: input.supplyRate,
+    tax_invoice: input.taxInvoice,
+    phone: input.phone,
+    memo: input.memo,
   }
 }
 
@@ -34,13 +47,7 @@ export async function createShop(input: NewShop): Promise<Shop> {
   const row = check(
     await supabase
       .from('shops')
-      .insert({
-        name: input.name,
-        deal_type: input.dealType,
-        supply_rate: input.supplyRate,
-        phone: input.phone,
-        memo: input.memo,
-      })
+      .insert(shopColumns(input))
       .select(COLUMNS)
       .single(),
   )
@@ -50,13 +57,7 @@ export async function createShop(input: NewShop): Promise<Shop> {
 export async function updateShop(shopId: number, input: NewShop): Promise<Shop> {
   const { data, error } = await supabase
     .from('shops')
-    .update({
-      name: input.name,
-      deal_type: input.dealType,
-      supply_rate: input.supplyRate,
-      phone: input.phone,
-      memo: input.memo,
-    })
+    .update(shopColumns(input))
     .eq('shop_id', shopId)
     .select(COLUMNS)
     .maybeSingle()
@@ -71,4 +72,28 @@ export async function deleteShop(shopId: number): Promise<void> {
   if (error?.code === '23503') throw new AppError('입고·정산 기록이 있는 서점은 지울 수 없어요.')
   if (error) throw toAppError(error)
   if (!data?.length) throw new AppError('이 서점을 지울 권한이 없어요.')
+}
+
+/** 서점 × 품목 수량. 서점 화면은 shopId로, 책 화면은 bookId로 좁혀요. */
+export async function listShopStock(filter: { shopId?: number; bookId?: number }): Promise<ShopStock[]> {
+  let query = supabase
+    .from('v_shop_stock')
+    .select('shop_id, shop_name, book_id, goods_id, item_name, consign_in, cash_in, returned, settled, remaining')
+  if (filter.shopId !== undefined) query = query.eq('shop_id', filter.shopId)
+  if (filter.bookId !== undefined) query = query.eq('book_id', filter.bookId)
+  const rows = check(await query)
+  return rows
+    .filter((r) => r.shop_id !== null)
+    .map((r) => ({
+      shopId: r.shop_id!,
+      shopName: r.shop_name ?? '',
+      bookId: r.book_id,
+      goodsId: r.goods_id,
+      itemName: r.item_name ?? '',
+      consignIn: Number(r.consign_in ?? 0),
+      cashIn: Number(r.cash_in ?? 0),
+      returned: Number(r.returned ?? 0),
+      settled: Number(r.settled ?? 0),
+      remaining: Number(r.remaining ?? 0),
+    }))
 }

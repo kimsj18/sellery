@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { toAppError } from '../../api/errors'
 import type { Team } from '../../api/types'
 import { Field } from '../../components/Field'
+import { MemoField } from '../../components/MemoField'
 import { textOrNull } from '../../lib/format'
 import { useCreateTeam, useUpdateTeam } from './hooks'
 
@@ -46,15 +47,7 @@ export function TeamForm({
         {(id) => <input id={id} className="input" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />}
       </Field>
       <Field label="메모">
-        {(id) => (
-          <input
-            id={id}
-            className="input"
-            placeholder="같이 나가는 페어, 연락 방법 등"
-            value={memo}
-            onChange={(e) => setMemo(e.target.value)}
-          />
-        )}
+        {(id) => <MemoField id={id} placeholder="같이 나가는 페어, 연락 방법 등" value={memo} onChange={setMemo} />}
       </Field>
       {error && (
         <p className="form-error" role="alert">

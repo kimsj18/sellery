@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { toAppError } from '../../api/errors'
 import { Icon } from '../../components/Icon'
 import { DeliveryTabs } from '../../app/SectionTabs'
@@ -7,14 +8,12 @@ import { DEAL_LABEL } from '../../lib/format'
 import { useShops } from './hooks'
 import { ShopForm } from './ShopForm'
 
+/** 서점 목록 (/shops): 이름과 거래 방식만. 누르면 서점 화면에서 자세히 봐요. */
 export function ShopsPage() {
   const { data: shops, isPending, error } = useShops()
   const [adding, setAdding] = useState(false)
-  /** 고치는 중인 서점. 한 번에 하나만 열려요. */
-  const [editingId, setEditingId] = useState<number | null>(null)
 
   function startAdding() {
-    setEditingId(null)
     setAdding(true)
   }
 
@@ -51,43 +50,21 @@ export function ShopsPage() {
         </div>
       )}
 
-      {shops?.map((shop) =>
-        shop.shopId === editingId ? (
-          <ShopForm
-            key={shop.shopId}
-            shop={shop}
-            onSaved={() => setEditingId(null)}
-            onCancel={() => setEditingId(null)}
-            onDeleted={() => setEditingId(null)}
-          />
-        ) : (
-          <button
-            key={shop.shopId}
-            type="button"
-            className="card card-link"
-            style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
-            onClick={() => {
-              setAdding(false)
-              setEditingId(shop.shopId)
-            }}
-          >
-            <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, width: '100%' }}>
-              <span className="book-title" style={{ fontSize: 18 }}>
-                {shop.name}
-              </span>
-              <span className="badge">
-                {DEAL_LABEL[shop.dealType]}
-                {shop.supplyRate !== null && ` · ${shop.supplyRate}%`}
-              </span>
-            </span>
-            {(shop.phone || shop.memo) && (
-              <span className="muted" style={{ fontSize: 13 }}>
-                {[shop.phone, shop.memo].filter(Boolean).join(' · ')}
-              </span>
-            )}
-          </button>
-        ),
-      )}
+      {shops?.map((shop) => (
+        <Link
+          key={shop.shopId}
+          to={`/shops/${shop.shopId}`}
+          className="card card-link"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}
+        >
+          <span className="book-title" style={{ fontSize: 18, minWidth: 0, overflowWrap: 'anywhere' }}>
+            {shop.name}
+          </span>
+          <span className="muted" style={{ fontSize: 13, flexShrink: 0 }}>
+            {DEAL_LABEL[shop.dealType]}
+          </span>
+        </Link>
+      ))}
     </div>
   )
 }

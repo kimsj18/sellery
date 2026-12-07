@@ -1,23 +1,29 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createDeliveries, deleteDelivery, getDelivery, listDeliveries, updateDelivery } from '../../api/deliveries'
-import type { DeliveryUpdate, NewDelivery } from '../../api/types'
+import type { DeliveryFilter, DeliveryUpdate, NewDelivery } from '../../api/types'
 import { queryKeys } from '../../lib/queryKeys'
 
-export function useDeliveries() {
-  return useQuery({ queryKey: queryKeys.deliveries, queryFn: () => listDeliveries() })
+/** 입고 기록. filter로 책이나 서점 것만 볼 수 있어요. */
+export function useDeliveries(filter: DeliveryFilter = {}) {
+  const narrowed = filter.bookId !== undefined || filter.shopId !== undefined
+  return useQuery({
+    queryKey: narrowed ? queryKeys.deliveriesOf(filter) : queryKeys.deliveries,
+    queryFn: () => listDeliveries(filter),
+  })
 }
 
 export function useDelivery(deliveryId: number) {
   return useQuery({ queryKey: queryKeys.delivery(deliveryId), queryFn: () => getDelivery(deliveryId) })
 }
 
-/** 입고·반품을 바꾸면 재고·서점 수량(책 목록)도 바뀌어요. */
+/** 입고·반품을 바꾸면 재고·서점 수량(책 목록, 서점 화면)도 바뀌어요. */
 function useInvalidateDeliveries() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.deliveries }),
       queryClient.invalidateQueries({ queryKey: queryKeys.books }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.shopStock }),
     ])
 }
 

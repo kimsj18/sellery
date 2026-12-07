@@ -1,10 +1,10 @@
 import type { QueryData } from '@supabase/supabase-js'
 import { supabase } from './client'
 import { AppError, check, toAppError } from './errors'
-import type { DealType, Delivery, DeliveryType, DeliveryUpdate, NewDelivery } from './types'
+import type { DealType, Delivery, DeliveryFilter, DeliveryType, DeliveryUpdate, NewDelivery } from './types'
 
 const COLUMNS =
-  'delivery_id, shop_id, book_id, goods_id, delivery_type, deal_type, delivered_on, quantity, supply_rate, paid_on, memo, shops(name), books(title), goods(name)'
+  'delivery_id, shop_id, book_id, goods_id, delivery_type, deal_type, delivered_on, quantity, sample_quantity, supply_rate, tax_invoice, paid_on, memo, shops(name), books(title, price), goods(name, price)'
 
 const selectDeliveries = () => supabase.from('deliveries').select(COLUMNS)
 type DeliveryRow = QueryData<ReturnType<typeof selectDeliveries>>[number]
@@ -21,19 +21,22 @@ function toDelivery(r: DeliveryRow): Delivery {
     dealType: r.deal_type as DealType,
     deliveredOn: r.delivered_on,
     quantity: r.quantity,
+    sampleQuantity: r.sample_quantity,
     supplyRate: r.supply_rate === null ? null : Number(r.supply_rate),
+    taxInvoice: r.tax_invoice,
+    price: r.books?.price ?? r.goods?.price ?? null,
     paidOn: r.paid_on,
     memo: r.memo,
   }
 }
 
-/** 최근 입고·반품 기록 (최근 날짜가 위) */
-export async function listDeliveries(limit = 200): Promise<Delivery[]> {
+/** 최근 입고·반품 기록 (최근 날짜가 위). 책이나 서점으로 좁힐 수 있어요. */
+export async function listDeliveries(filter: DeliveryFilter = {}, limit = 200): Promise<Delivery[]> {
+  let query = selectDeliveries()
+  if (filter.bookId !== undefined) query = query.eq('book_id', filter.bookId)
+  if (filter.shopId !== undefined) query = query.eq('shop_id', filter.shopId)
   const rows = check(
-    await selectDeliveries()
-      .order('delivered_on', { ascending: false })
-      .order('delivery_id', { ascending: false })
-      .limit(limit),
+    await query.order('delivered_on', { ascending: false }).order('delivery_id', { ascending: false }).limit(limit),
   )
   return rows.map(toDelivery)
 }
@@ -56,7 +59,10 @@ export async function createDeliveries(input: NewDelivery): Promise<number> {
     deal_type: input.dealType,
     delivered_on: input.deliveredOn,
     quantity: item.quantity,
+    // 샘플은 입고만 (반품이면 DB가 막아요)
+    sample_quantity: input.deliveryType === 'IN' ? item.sampleQuantity : 0,
     supply_rate: input.supplyRate,
+    tax_invoice: input.taxInvoice,
     memo: input.memo,
   }))
   check(await supabase.from('deliveries').insert(rows))
@@ -75,7 +81,9 @@ export async function updateDelivery(input: DeliveryUpdate): Promise<void> {
         deal_type: input.dealType,
         delivered_on: input.deliveredOn,
         quantity: input.quantity,
+        sample_quantity: input.deliveryType === 'IN' ? input.sampleQuantity : 0,
         supply_rate: input.supplyRate,
+        tax_invoice: input.taxInvoice,
         memo: input.memo,
       })
       .eq('delivery_id', input.deliveryId)

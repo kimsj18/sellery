@@ -1,10 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createShop, deleteShop, listShops, updateShop } from '../../api/shops'
+import { createShop, deleteShop, listShopStock, listShops, updateShop } from '../../api/shops'
 import type { NewShop } from '../../api/types'
 import { queryKeys } from '../../lib/queryKeys'
 
 export function useShops() {
   return useQuery({ queryKey: queryKeys.shops, queryFn: listShops })
+}
+
+/** 서점 × 품목 수량. 서점 화면은 shopId, 책 화면은 bookId로 좁혀요. */
+export function useShopStock(filter: { shopId?: number; bookId?: number }) {
+  return useQuery({ queryKey: queryKeys.shopStockOf(filter), queryFn: () => listShopStock(filter) })
 }
 
 export function useCreateShop() {
@@ -22,8 +27,9 @@ export function useUpdateShop() {
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.shops }),
-        // 입고 목록에 서점 이름이 나와요.
+        // 입고 목록·서점별 수량에 서점 이름이 나와요.
         queryClient.invalidateQueries({ queryKey: queryKeys.deliveries }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.shopStock }),
       ]),
   })
 }

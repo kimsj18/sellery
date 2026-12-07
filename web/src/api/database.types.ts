@@ -68,8 +68,10 @@ export type Database = {
           memo: string | null
           paid_on: string | null
           quantity: number
+          sample_quantity: number
           shop_id: number
           supply_rate: number | null
+          tax_invoice: boolean
         }
         Insert: {
           book_id?: number | null
@@ -82,8 +84,10 @@ export type Database = {
           memo?: string | null
           paid_on?: string | null
           quantity: number
+          sample_quantity?: number
           shop_id: number
           supply_rate?: number | null
+          tax_invoice?: boolean
         }
         Update: {
           book_id?: number | null
@@ -96,8 +100,10 @@ export type Database = {
           memo?: string | null
           paid_on?: string | null
           quantity?: number
+          sample_quantity?: number
           shop_id?: number
           supply_rate?: number | null
+          tax_invoice?: boolean
         }
         Relationships: [
           {
@@ -428,6 +434,7 @@ export type Database = {
           phone: string | null
           shop_id: number
           supply_rate: number | null
+          tax_invoice: boolean
           user_id: number
         }
         Insert: {
@@ -438,6 +445,7 @@ export type Database = {
           phone?: string | null
           shop_id?: never
           supply_rate?: number | null
+          tax_invoice?: boolean
           user_id?: number
         }
         Update: {
@@ -448,6 +456,7 @@ export type Database = {
           phone?: string | null
           shop_id?: never
           supply_rate?: number | null
+          tax_invoice?: boolean
           user_id?: number
         }
         Relationships: [
@@ -649,6 +658,7 @@ export type Database = {
           printed: number | null
           shop_in: number | null
           shop_return: number | null
+          shop_sample: number | null
           stock: number | null
           stock_out: number | null
           title: string | null
@@ -663,6 +673,7 @@ export type Database = {
           name: string | null
           shop_in: number | null
           shop_return: number | null
+          shop_sample: number | null
           stock: number | null
           stock_out: number | null
         }

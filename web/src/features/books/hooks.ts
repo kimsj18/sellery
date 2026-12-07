@@ -27,8 +27,9 @@ export function useUpdateBook() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.books }),
         queryClient.invalidateQueries({ queryKey: queryKeys.book(input.bookId) }),
-        // 입고 목록에 책 이름이 나와요.
+        // 입고 목록·서점별 수량에 책 이름이 나와요.
         queryClient.invalidateQueries({ queryKey: queryKeys.deliveries }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.shopStock }),
       ]),
   })
 }
