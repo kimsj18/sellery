@@ -185,7 +185,7 @@ export async function updateBook(input: BookUpdate): Promise<void> {
         .eq('book_id', input.bookId)
         .select('book_id'),
     )
-    if (updated.length === 0) throw new AppError('이 책을 고칠 권한이 없어요.')
+    if (updated.length === 0) throw new AppError('이 책을 수정할 권한이 없어요.')
   } catch (err) {
     if (newPath) await removePhoto(newPath)
     throw err

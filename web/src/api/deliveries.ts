@@ -89,7 +89,7 @@ export async function updateDelivery(input: DeliveryUpdate): Promise<void> {
       .eq('delivery_id', input.deliveryId)
       .select('delivery_id'),
   )
-  if (updated.length === 0) throw new AppError('이 기록을 고칠 권한이 없어요.')
+  if (updated.length === 0) throw new AppError('이 기록을 수정할 권한이 없어요.')
 }
 
 export async function deleteDelivery(deliveryId: number): Promise<void> {

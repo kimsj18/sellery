@@ -69,7 +69,7 @@ export async function updateShop(shopId: number, input: NewShop): Promise<Shop> 
     .select(COLUMNS)
     .maybeSingle()
   if (error) throw toAppError(error)
-  if (!data) throw new AppError('이 서점을 고칠 권한이 없어요.')
+  if (!data) throw new AppError('이 서점을 수정할 권한이 없어요.')
   return toShop(data)
 }
 

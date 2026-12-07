@@ -54,7 +54,7 @@ function BookView({ book, summary }: { book: BookDetail; summary: BookSummary | 
         back="/books"
         action={
           <Link to={`/books/${book.bookId}/edit`} className="btn btn-outline">
-            고치기
+            수정
           </Link>
         }
       />

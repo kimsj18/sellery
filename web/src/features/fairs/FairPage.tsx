@@ -110,7 +110,7 @@ function FairView({ fair }: { fair: FairDetail }) {
               </span>
             </div>
             <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>
-              고치기
+              수정
             </button>
           </div>
           <div className="stats">
@@ -136,7 +136,7 @@ function FairView({ fair }: { fair: FairDetail }) {
 
       {fair.items.length > 0 && (
         <Link to={`/fairs/${fair.fairId}/sell`} className="btn btn-primary btn-block" style={{ minHeight: 52, fontSize: 16 }}>
-          판매 시작
+          판매 등록
         </Link>
       )}
 
@@ -144,7 +144,7 @@ function FairView({ fair }: { fair: FairDetail }) {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <h2 className="section-title">가져가는 책·굿즈</h2>
           <Link to={`/fairs/${fair.fairId}/bring`} className="btn btn-outline">
-            {hasMine ? '내 것 고치기' : '내 책·굿즈 가져오기'}
+            {hasMine ? '내 것 수정' : '내 책·굿즈 가져오기'}
           </Link>
         </div>
 

@@ -61,7 +61,7 @@ function ShopView({ shop }: { shop: Shop }) {
         action={
           !editing && (
             <button type="button" className="btn btn-outline" onClick={() => setEditing(true)}>
-              고치기
+              수정
             </button>
           )
         }

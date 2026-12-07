@@ -42,7 +42,7 @@ export function TeamForm({
 
   return (
     <form className="card form" onSubmit={onSubmit}>
-      <h2 className="section-title">{team ? '팀 이름 고치기' : '새 팀'}</h2>
+      <h2 className="section-title">{team ? '팀 이름 수정' : '새 팀'}</h2>
       <Field label="팀 이름" required hint="페어 부스 이름으로도 써요">
         {(id) => <input id={id} className="input" required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />}
       </Field>

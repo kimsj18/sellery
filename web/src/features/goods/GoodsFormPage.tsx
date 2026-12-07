@@ -21,7 +21,7 @@ function GoodsEditLoader({ goodsId }: { goodsId: number }) {
   if (goods) return <GoodsForm goods={goods} />
   return (
     <div className="page">
-      <PageHeader title="굿즈 고치기" back="/goods" />
+      <PageHeader title="굿즈 수정" back="/goods" />
       {error ? (
         <p className="form-error" role="alert">
           {toAppError(error).message}
@@ -66,7 +66,7 @@ function GoodsForm({ goods }: { goods?: Goods }) {
 
   return (
     <div className="page">
-      <PageHeader title={goods ? '굿즈 고치기' : '굿즈 등록'} back="/goods" />
+      <PageHeader title={goods ? '굿즈 수정' : '굿즈 등록'} back="/goods" />
 
       <form className="form" onSubmit={onSubmit}>
         <section className="card form">

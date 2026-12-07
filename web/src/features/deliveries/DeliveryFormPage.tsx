@@ -39,10 +39,10 @@ function DeliveryEditLoader({ deliveryId }: { deliveryId: number }) {
     return <DeliveryForm delivery={delivery} initialShop={shops.find((s) => s.shopId === delivery.shopId) ?? null} />
   }
 
-  const problem = delivery?.bookId === null ? '굿즈 입고는 아직 고칠 수 없어요.' : error ?? shopsError
+  const problem = delivery?.bookId === null ? '굿즈 입고는 아직 수정할 수 없어요.' : error ?? shopsError
   return (
     <div className="page">
-      <PageHeader title="입고 고치기" back={`/deliveries/${deliveryId}`} />
+      <PageHeader title="입고 수정" back={`/deliveries/${deliveryId}`} />
       {problem ? (
         <p className="form-error" role="alert">
           {typeof problem === 'string' ? problem : toAppError(problem).message}
@@ -200,7 +200,7 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
   return (
     <div className="page">
       <PageHeader
-        title={editing ? `${label} 고치기` : `${label}하기`}
+        title={editing ? `${label} 수정` : `${label}하기`}
         back={delivery ? `/deliveries/${delivery.deliveryId}` : '/deliveries'}
       />
 
@@ -277,7 +277,7 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
           ))}
           {editing ? (
             <p className="muted" style={{ fontSize: 13, padding: '10px 0' }}>
-              한 번에 여러 권을 기록했어도 책마다 따로 고쳐요.
+              한 번에 여러 권을 기록했어도 책마다 따로 수정해요.
             </p>
           ) : (
             <button

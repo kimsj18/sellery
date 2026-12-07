@@ -44,7 +44,7 @@ function DeliveryView({ delivery: d }: { delivery: Delivery }) {
           // 굿즈 입고는 아직 고칠 수 없어요.
           d.bookId !== null && (
             <Link to={`/deliveries/${d.deliveryId}/edit`} className="btn btn-outline">
-              고치기
+              수정
             </Link>
           )
         }

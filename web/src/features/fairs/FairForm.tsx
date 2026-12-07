@@ -76,7 +76,7 @@ export function FairForm({
 
   return (
     <form className="card form" onSubmit={onSubmit}>
-      {fair && <h2 className="section-title">페어 고치기</h2>}
+      {fair && <h2 className="section-title">페어 수정</h2>}
       <Field label="페어 이름" required>
         {(id) => (
           <input

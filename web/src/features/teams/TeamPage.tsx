@@ -66,7 +66,7 @@ function TeamView({ team }: { team: TeamDetail }) {
             </div>
             {isOwner && (
               <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>
-                고치기
+                수정
               </button>
             )}
           </div>

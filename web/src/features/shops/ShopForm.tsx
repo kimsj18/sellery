@@ -61,7 +61,7 @@ export function ShopForm({
 
   return (
     <div className="card form">
-      <h2 className="section-title">{shop ? '서점 고치기' : '새 서점'}</h2>
+      <h2 className="section-title">{shop ? '서점 수정' : '새 서점'}</h2>
       <Field label="서점 이름" required>
         {(id) => (
           <input

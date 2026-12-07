@@ -151,7 +151,7 @@ export async function updateFair(fairId: number, input: FairInput): Promise<void
       .eq('fair_id', fairId)
       .select('fair_id'),
   )
-  if (updated.length === 0) throw new AppError('이 페어를 고칠 권한이 없어요.')
+  if (updated.length === 0) throw new AppError('이 페어를 수정할 권한이 없어요.')
 }
 
 /** 페어 지우기. 가져간 책·굿즈와 판매 기록도 DB가 같이 지워요. */

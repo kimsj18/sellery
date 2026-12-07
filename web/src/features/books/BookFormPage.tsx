@@ -77,7 +77,7 @@ function BookEditLoader({ bookId }: { bookId: number }) {
   if (book) return <BookForm book={book} />
   return (
     <div className="page">
-      <PageHeader title="책 고치기" back={`/books/${bookId}`} />
+      <PageHeader title="책 수정" back={`/books/${bookId}`} />
       {error ? (
         <p className="form-error" role="alert">
           {toAppError(error).message}
@@ -185,7 +185,7 @@ function BookForm({ book }: { book?: BookDetail }) {
 
   return (
     <div className="page">
-      <PageHeader title={book ? '책 고치기' : '책 등록'} back={book ? `/books/${book.bookId}` : '/books'} />
+      <PageHeader title={book ? '책 수정' : '책 등록'} back={book ? `/books/${book.bookId}` : '/books'} />
 
       <form className="form" onSubmit={onSubmit}>
         <section className="card form">

@@ -89,7 +89,7 @@ export async function updateGoods(input: GoodsUpdate): Promise<void> {
         .select('goods_id'),
     )
     // 팀원의 굿즈는 보이기만 하고 고칠 수 없어요.
-    if (updated.length === 0) throw new AppError('이 굿즈를 고칠 권한이 없어요.')
+    if (updated.length === 0) throw new AppError('이 굿즈를 수정할 권한이 없어요.')
   } catch (err) {
     if (newPath) await removePhoto(newPath)
     throw err

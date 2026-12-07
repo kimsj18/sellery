@@ -66,7 +66,7 @@ export async function updateTeam(teamId: number, input: TeamInput): Promise<void
   const updated = check(
     await supabase.from('studios').update({ name: input.name, memo: input.memo }).eq('studio_id', teamId).select('studio_id'),
   )
-  if (updated.length === 0) throw new AppError('팀장만 고칠 수 있어요.')
+  if (updated.length === 0) throw new AppError('팀장만 수정할 수 있어요.')
 }
 
 /** 팀 지우기 (팀장만). 팀원 목록과 보낸 초대는 DB가 같이 지워요. */
