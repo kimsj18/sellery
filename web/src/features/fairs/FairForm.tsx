@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { toAppError } from '../../api/errors'
-import type { Fair } from '../../api/types'
+import type { Fair, PaymentMethod } from '../../api/types'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
-import { textOrNull, today } from '../../lib/format'
+import { PAYMENT_LABEL, textOrNull, today } from '../../lib/format'
 import { useTeams } from '../teams/hooks'
 import { useCreateFair, useUpdateFair } from './hooks'
 
 /** 혼자 나가는 페어를 고르는 값 */
 const SOLO = 'solo'
+
+const PAYMENT_METHODS = Object.keys(PAYMENT_LABEL) as PaymentMethod[]
 
 /** 페어 만들기 화면 (/fairs/new) */
 export function NewFairPage() {
@@ -40,6 +42,8 @@ export function FairForm({
   const [endOn, setEndOn] = useState(fair?.endOn ?? '')
   const [place, setPlace] = useState(fair?.place ?? '')
   const [owner, setOwner] = useState(SOLO)
+  // 새 페어는 현금을 골라 둬요. 판매 등록할 때 이 중에서 골라요.
+  const [payments, setPayments] = useState<PaymentMethod[]>(fair?.paymentMethods ?? ['CASH'])
   const [error, setError] = useState<string | null>(null)
   const saving = createFair.isPending || updateFair.isPending
 
@@ -55,6 +59,8 @@ export function FairForm({
       startOn,
       endOn: endOn && endOn !== startOn ? endOn : null,
       place: textOrNull(place),
+      // 늘 같은 순서로 저장해요
+      paymentMethods: PAYMENT_METHODS.filter((m) => payments.includes(m)),
     }
     try {
       if (fair) {
@@ -95,6 +101,24 @@ export function FairForm({
       <Field label="장소">
         {(id) => <input id={id} className="input" maxLength={200} value={place} onChange={(e) => setPlace(e.target.value)} />}
       </Field>
+      <div className="field">
+        <span id="payment-label" className="label">
+          결제 방법
+        </span>
+        <div role="group" aria-labelledby="payment-label" style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {PAYMENT_METHODS.map((m) => (
+            <label key={m} className="check-pill">
+              <input
+                type="checkbox"
+                checked={payments.includes(m)}
+                onChange={(e) => setPayments((list) => (e.target.checked ? [...list, m] : list.filter((v) => v !== m)))}
+              />
+              {PAYMENT_LABEL[m]}
+            </label>
+          ))}
+        </div>
+        <span className="hint">이 페어에서 받는 것만 골라요. 판매 등록할 때 이 중에서 골라요.</span>
+      </div>
       {!fair && (
         <Field label="누구랑" hint="팀으로 나가면 팀원 모두가 이 페어를 보고, 각자 책·굿즈를 넣어요. 만든 뒤에는 바꿀 수 없어요.">
           {(id) => (

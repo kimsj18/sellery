@@ -138,6 +138,8 @@ export type Database = {
           brought_quantity: number
           fair_book_id: number
           fair_id: number
+          gift_quantity: number
+          sample_quantity: number
           sold_quantity: number
           unit_price: number
         }
@@ -146,6 +148,8 @@ export type Database = {
           brought_quantity?: number
           fair_book_id?: never
           fair_id: number
+          gift_quantity?: number
+          sample_quantity?: number
           sold_quantity?: number
           unit_price: number
         }
@@ -154,6 +158,8 @@ export type Database = {
           brought_quantity?: number
           fair_book_id?: never
           fair_id?: number
+          gift_quantity?: number
+          sample_quantity?: number
           sold_quantity?: number
           unit_price?: number
         }
@@ -179,6 +185,7 @@ export type Database = {
           brought_quantity: number
           fair_goods_id: number
           fair_id: number
+          gift_quantity: number
           goods_id: number
           sold_quantity: number
           unit_price: number
@@ -187,6 +194,7 @@ export type Database = {
           brought_quantity?: number
           fair_goods_id?: never
           fair_id: number
+          gift_quantity?: number
           goods_id: number
           sold_quantity?: number
           unit_price: number
@@ -195,6 +203,7 @@ export type Database = {
           brought_quantity?: number
           fair_goods_id?: never
           fair_id?: number
+          gift_quantity?: number
           goods_id?: number
           sold_quantity?: number
           unit_price?: number
@@ -216,6 +225,97 @@ export type Database = {
           },
         ]
       }
+      fair_sale_items: {
+        Row: {
+          fair_book_id: number | null
+          fair_goods_id: number | null
+          fair_sale_id: number
+          fair_sale_item_id: number
+          is_gift: boolean
+          quantity: number
+          unit_price: number
+        }
+        Insert: {
+          fair_book_id?: number | null
+          fair_goods_id?: number | null
+          fair_sale_id: number
+          fair_sale_item_id?: never
+          is_gift?: boolean
+          quantity: number
+          unit_price: number
+        }
+        Update: {
+          fair_book_id?: number | null
+          fair_goods_id?: number | null
+          fair_sale_id?: number
+          fair_sale_item_id?: never
+          is_gift?: boolean
+          quantity?: number
+          unit_price?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fair_sale_items_fair_book_id_fkey'
+            columns: ['fair_book_id']
+            isOneToOne: false
+            referencedRelation: 'fair_books'
+            referencedColumns: ['fair_book_id']
+          },
+          {
+            foreignKeyName: 'fair_sale_items_fair_goods_id_fkey'
+            columns: ['fair_goods_id']
+            isOneToOne: false
+            referencedRelation: 'fair_goods'
+            referencedColumns: ['fair_goods_id']
+          },
+          {
+            foreignKeyName: 'fair_sale_items_fair_sale_id_fkey'
+            columns: ['fair_sale_id']
+            isOneToOne: false
+            referencedRelation: 'fair_sales'
+            referencedColumns: ['fair_sale_id']
+          },
+        ]
+      }
+      fair_sales: {
+        Row: {
+          fair_id: number
+          fair_sale_id: number
+          payment_method: string | null
+          sold_at: string
+          user_id: number | null
+        }
+        Insert: {
+          fair_id: number
+          fair_sale_id?: never
+          payment_method?: string | null
+          sold_at?: string
+          user_id?: number | null
+        }
+        Update: {
+          fair_id?: number
+          fair_sale_id?: never
+          payment_method?: string | null
+          sold_at?: string
+          user_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'fair_sales_fair_id_fkey'
+            columns: ['fair_id']
+            isOneToOne: false
+            referencedRelation: 'fairs'
+            referencedColumns: ['fair_id']
+          },
+          {
+            foreignKeyName: 'fair_sales_user_id_fkey'
+            columns: ['user_id']
+            isOneToOne: false
+            referencedRelation: 'users'
+            referencedColumns: ['user_id']
+          },
+        ]
+      }
       fairs: {
         Row: {
           cost_amount: number
@@ -224,6 +324,7 @@ export type Database = {
           fair_id: number
           memo: string | null
           name: string
+          payment_methods: string[]
           place: string | null
           start_on: string
           studio_id: number | null
@@ -236,6 +337,7 @@ export type Database = {
           fair_id?: never
           memo?: string | null
           name: string
+          payment_methods?: string[]
           place?: string | null
           start_on: string
           studio_id?: number | null
@@ -248,6 +350,7 @@ export type Database = {
           fair_id?: never
           memo?: string | null
           name?: string
+          payment_methods?: string[]
           place?: string | null
           start_on?: string
           studio_id?: number | null
@@ -666,6 +769,8 @@ export type Database = {
       v_book_stock: {
         Row: {
           book_id: number | null
+          fair_gift: number | null
+          fair_sample: number | null
           fair_sold: number | null
           printed: number | null
           shop_in: number | null
@@ -679,6 +784,7 @@ export type Database = {
       }
       v_goods_stock: {
         Row: {
+          fair_gift: number | null
           fair_sold: number | null
           goods_id: number | null
           made: number | null
@@ -725,6 +831,7 @@ export type Database = {
       accept_studio_invite: { Args: { p_invite_id: number }; Returns: number }
       app_user_id: { Args: Record<PropertyKey, never>; Returns: number }
       can_see_fair: { Args: { p_fair_id: number }; Returns: boolean }
+      cancel_fair_sale: { Args: { p_fair_sale_id: number }; Returns: undefined }
       create_studio: { Args: { p_memo?: string; p_name: string }; Returns: number }
       fair_accepts_owner: { Args: { p_fair_id: number; p_owner_id: number }; Returns: boolean }
       fair_sell: { Args: { p_delta: number; p_item_id: number; p_kind: string }; Returns: number }
@@ -746,6 +853,7 @@ export type Database = {
       owns_book: { Args: { p_book_id: number }; Returns: boolean }
       owns_goods: { Args: { p_goods_id: number }; Returns: boolean }
       owns_shop: { Args: { p_shop_id: number }; Returns: boolean }
+      register_fair_sale: { Args: { p_fair_id: number; p_items: Json; p_payment_method?: string }; Returns: number }
       reorder_items: { Args: { p_ids: number[]; p_kind: string }; Returns: undefined }
     }
     Enums: {

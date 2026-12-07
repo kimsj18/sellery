@@ -10,7 +10,11 @@ import { useGoodsList } from '../goods/hooks'
 import { useFair, useSaveMyFairItems } from './hooks'
 import { ItemThumb } from './ItemThumb'
 
-/** 내 책·굿즈 고르기(/fairs/:fairId/bring): 체크하고 가져갈 수량·판매가를 적어요. */
+/**
+ * 내 책·굿즈 고르기(/fairs/:fairId/bring): 체크하고 가져갈 수량·판매가를 적어요.
+ * "샘플북도 가져감"을 켜면 책마다 샘플북 권수도 적어요. 샘플북은 팔지 않고 내 재고에서 빠져요.
+ * 2026-12-07 사용자: "페어에서도 샘플북 체크할수 있게", "샘플북 재고에서 빼야지"
+ */
 export function BringPage() {
   const { fairId } = useParams()
   return <BringLoader key={fairId} fairId={Number(fairId)} />
@@ -51,6 +55,8 @@ interface PickRow {
   existing: FairItem | null
   checked: boolean
   brought: number
+  /** 샘플북 권수 (책만). "샘플북도 가져감"을 켰을 때만 저장해요 */
+  sample: number
   price: string
 }
 
@@ -68,6 +74,7 @@ function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow
       existing,
       checked: existing !== null,
       brought: existing?.brought ?? 1,
+      sample: existing?.sample || 1,
       price: String(existing?.unitPrice ?? price),
     }
   }
@@ -81,11 +88,14 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
   const navigate = useNavigate()
   const save = useSaveMyFairItems()
   const [rows, setRows] = useState(() => toRows(fair, books, goods))
+  const [withSample, setWithSample] = useState(() => fair.items.some((i) => i.sample > 0))
   const [error, setError] = useState<string | null>(null)
   const back = `/fairs/${fair.fairId}`
 
   const chosen = rows.filter((r) => r.checked)
   const totalBrought = chosen.reduce((sum, r) => sum + r.brought, 0)
+  const sampleOf = (r: PickRow) => (withSample && r.kind === 'book' ? r.sample : 0)
+  const totalSample = chosen.reduce((sum, r) => sum + sampleOf(r), 0)
 
   const update = (key: string, patch: Partial<PickRow>) =>
     setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -104,8 +114,11 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
       if (unitPrice === null || !Number.isInteger(unitPrice) || unitPrice < 0)
         return setError(`${r.name}: 판매가는 0 이상의 숫자로 적어 주세요.`)
       if (r.brought < 1) return setError(`${r.name}: 가져갈 수량은 1개 이상이에요.`)
-      const changed = !r.existing || r.existing.brought !== r.brought || r.existing.unitPrice !== unitPrice
-      if (changed) input.upsert.push({ kind: r.kind, refId: r.refId, brought: r.brought, unitPrice })
+      const sample = sampleOf(r)
+      if (!Number.isInteger(sample) || sample < 0) return setError(`${r.name}: 샘플북은 0권 이상이에요.`)
+      const changed =
+        !r.existing || r.existing.brought !== r.brought || r.existing.sample !== sample || r.existing.unitPrice !== unitPrice
+      if (changed) input.upsert.push({ kind: r.kind, refId: r.refId, brought: r.brought, sample, unitPrice })
     }
 
     try {
@@ -128,15 +141,23 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
 
       <form className="form" onSubmit={onSubmit}>
         <section className="card form" style={{ gap: 0 }}>
-          <h2 className="section-title" style={{ marginBottom: 4 }}>
-            내 책
-          </h2>
+          <div className="section-head" style={{ marginBottom: 4 }}>
+            <h2 className="section-title">내 책</h2>
+            {bookRows.length > 0 && (
+              <label className="check-pill">
+                <input type="checkbox" checked={withSample} onChange={(e) => setWithSample(e.target.checked)} />
+                샘플북도 가져감
+              </label>
+            )}
+          </div>
           {bookRows.length === 0 ? (
             <p className="muted" style={{ fontSize: 14 }}>
               등록한 책이 없어요. <Link to="/books/new">책 등록하기</Link>
             </p>
           ) : (
-            bookRows.map((r) => <PickRowView key={r.key} row={r} onChange={(patch) => update(r.key, patch)} />)
+            bookRows.map((r) => (
+              <PickRowView key={r.key} row={r} withSample={withSample} onChange={(patch) => update(r.key, patch)} />
+            ))
           )}
         </section>
 
@@ -149,7 +170,9 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
               등록한 굿즈가 없어요. <Link to="/goods/new">굿즈 등록하기</Link>
             </p>
           ) : (
-            goodsRows.map((r) => <PickRowView key={r.key} row={r} onChange={(patch) => update(r.key, patch)} />)
+            goodsRows.map((r) => (
+              <PickRowView key={r.key} row={r} withSample={false} onChange={(patch) => update(r.key, patch)} />
+            ))
           )}
         </section>
 
@@ -162,6 +185,12 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
           <div className="summary">
             <span>
               {chosen.length}가지 · <strong>{num(totalBrought)}</strong>개
+              {totalSample > 0 && (
+                <>
+                  {' '}
+                  · 샘플북 <strong>{num(totalSample)}</strong>권
+                </>
+              )}
             </span>
           </div>
           <button type="submit" className="btn btn-primary btn-block" disabled={save.isPending}>
@@ -173,10 +202,22 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
   )
 }
 
-function PickRowView({ row, onChange }: { row: PickRow; onChange: (patch: Partial<PickRow>) => void }) {
-  const sold = row.existing?.sold ?? 0
-  const locked = sold > 0 // 팔린 기록이 있으면 뺄 수 없어요
-  const over = row.stock !== null && row.brought > row.stock
+function PickRowView({
+  row,
+  withSample,
+  onChange,
+}: {
+  row: PickRow
+  /** 샘플북 칸을 보여 줄지 (책 + "샘플북도 가져감") */
+  withSample: boolean
+  onChange: (patch: Partial<PickRow>) => void
+}) {
+  // 판 것 + 증정한 것 (이보다 적게 가져갈 수는 없어요)
+  const sold = (row.existing?.sold ?? 0) + (row.existing?.gift ?? 0)
+  const locked = sold > 0 // 팔리거나 증정한 기록이 있으면 뺄 수 없어요
+  // 내 재고에는 이미 판 것과 저장해 둔 샘플북이 빠져 있어요. 더 가져갈 것만 비교해요.
+  const need = Math.max(0, row.brought - sold) + (withSample ? row.sample : 0) - (row.existing?.sample ?? 0)
+  const over = row.stock !== null && need > row.stock
   const checkId = `pick-${row.key}`
   const priceId = `price-${row.key}`
 
@@ -202,7 +243,7 @@ function PickRowView({ row, onChange }: { row: PickRow; onChange: (patch: Partia
           )}
           {locked && (
             <span className="muted" style={{ fontSize: 13 }}>
-              {num(sold)}개 팔려서 뺄 수 없어요
+              {num(sold)}개 팔거나 증정해서 뺄 수 없어요
             </span>
           )}
         </span>
@@ -230,6 +271,15 @@ function PickRowView({ row, onChange }: { row: PickRow; onChange: (patch: Partia
             <span className="pick-label">가져갈 수량</span>
             <Stepper label={row.name} min={Math.max(1, sold)} value={row.brought} onChange={(brought) => onChange({ brought })} />
           </div>
+        </div>
+      )}
+
+      {row.checked && withSample && (
+        <div className="pick-body">
+          <span className="muted" style={{ fontSize: 13 }}>
+            샘플북 <span style={{ fontSize: 12 }}>· 팔지 않고 내 재고에서 빠져요</span>
+          </span>
+          <Stepper label={`${row.name} 샘플북`} min={0} value={row.sample} onChange={(sample) => onChange({ sample })} />
         </div>
       )}
     </div>

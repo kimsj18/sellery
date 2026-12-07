@@ -228,7 +228,11 @@ export interface Fair {
   teamName: string | null
   /** 가져가는 책·굿즈 가짓수 */
   itemCount: number
+  /** 이 페어에서 받는 결제 방법 (판매 등록할 때 이 중에서 골라요). 비어 있으면 결제 방법 없이 등록 */
+  paymentMethods: PaymentMethod[]
 }
+
+export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER'
 
 export type FairItemKind = 'book' | 'goods'
 
@@ -244,14 +248,21 @@ export interface FairItem {
   /** 주인(가입자 ID). 팀을 나간 사람의 책처럼 볼 수 없으면 null */
   ownerUserId: number | null
   ownerNickname: string
+  /** 팔려고 가져간 수량 (샘플북은 빼고). 남은 수 = brought − sold − gift */
   brought: number
   sold: number
+  /** 증정(0원으로 나눠 준) 수량 */
+  gift: number
+  /** 팔지 않는 샘플북 권수 (책만, 굿즈는 0). 내 재고에서 빠져요 */
+  sample: number
   unitPrice: number
 }
 
 export interface FairDetail extends Fair {
   memo: string | null
   items: FairItem[]
+  /** 판매 등록 건수 */
+  saleCount: number
 }
 
 export interface FairInput {
@@ -259,6 +270,7 @@ export interface FairInput {
   startOn: string
   endOn: string | null
   place: string | null
+  paymentMethods: PaymentMethod[]
 }
 
 export interface NewFair extends FairInput {
@@ -270,9 +282,42 @@ export interface NewFair extends FairInput {
 export interface MyFairItemsSave {
   fairId: number
   /** 넣거나 고칠 것 (페어에 이미 있으면 수량·판매가만 고쳐요) */
-  upsert: { kind: FairItemKind; refId: number; brought: number; unitPrice: number }[]
+  upsert: { kind: FairItemKind; refId: number; brought: number; sample: number; unitPrice: number }[]
   /** 뺄 것 (fair_book_id / fair_goods_id) */
   remove: { kind: FairItemKind; itemId: number }[]
+}
+
+/** 판매 한 번에 든 품목 한 줄 */
+export interface FairSaleLine {
+  kind: FairItemKind
+  /** fair_book_id 또는 fair_goods_id */
+  itemId: number
+  name: string
+  quantity: number
+  /** 그때 판매가. 증정이면 0 */
+  unitPrice: number
+  /** 증정(0원) */
+  gift: boolean
+}
+
+/** 판매 등록 한 번 */
+export interface FairSale {
+  saleId: number
+  /** 등록한 시각 (timestamptz) */
+  soldAt: string
+  paymentMethod: PaymentMethod | null
+  /** 등록한 사람. 탈퇴했으면 null */
+  sellerUserId: number | null
+  sellerNickname: string
+  lines: FairSaleLine[]
+  amount: number
+}
+
+export interface NewFairSale {
+  fairId: number
+  /** 판 것이 있을 때만. 증정만이면 null */
+  paymentMethod: PaymentMethod | null
+  items: { kind: FairItemKind; itemId: number; quantity: number; gift: boolean }[]
 }
 
 // ---------- 팀 (DB에서는 studios = 작업실) ----------

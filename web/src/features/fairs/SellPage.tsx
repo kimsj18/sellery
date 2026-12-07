@@ -1,14 +1,24 @@
 import { useState } from 'react'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import { toAppError } from '../../api/errors'
-import type { FairDetail, FairItem } from '../../api/types'
+import type { FairDetail, FairItem, PaymentMethod } from '../../api/types'
+import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/PageHeader'
-import { num, periodDots, won } from '../../lib/format'
+import { num, PAYMENT_LABEL, periodDots, timeLabel, won } from '../../lib/format'
 import { useAuth } from '../auth/useAuth'
-import { useFair, useSellFairItem } from './hooks'
+import { CartBar } from './CartBar'
+import { lineAmount, type CartLine } from './cart'
+import { useCancelFairSale, useFair, useRegisterFairSale } from './hooks'
+import { SaleSheet } from './SaleSheet'
 import { SellTile } from './SellTile'
 
-/** 판매 화면(/fairs/:fairId/sell): 부스에서 타일을 누르면 +1 팔림 */
+/**
+ * 판매 화면(/fairs/:fairId/sell): 타일을 눌러 '이번 판매'에 담고, [판매 등록]을 누르면 확인 창에서
+ * 개수·증정·결제 방법을 확인하고 등록해요. 등록하면 시간이 찍히고 판매 기록(/fairs/:fairId/sales)에 남아요.
+ * 2026-12-07 사용자: "판매등록을 해서 뭐뭐를 팔았는지 그리고 시간도 찍혀야되",
+ *  "결제방법은 페어를 만들때 미리 선택하고 판매등록할때 그중에 고를수 있게",
+ *  "굿즈 증정도 있는데", "판매등록이 너무 이상해" → 확인 창 + 줄마다 증정 체크
+ */
 export function SellPage() {
   const { fairId } = useParams()
   return <SellLoader key={fairId} fairId={Number(fairId)} />
@@ -34,21 +44,40 @@ function SellLoader({ fairId }: { fairId: number }) {
 
 const ALL = 'all'
 const ownerKey = (item: FairItem) => (item.ownerUserId === null ? 'unknown' : String(item.ownerUserId))
+const itemKey = (item: { kind: FairItem['kind']; itemId: number }) => `${item.kind}-${item.itemId}`
 
-/** 가져감·팔림·판매액 */
+/** 방금 등록한 판매 (아래 막대에 보여 주고 취소할 수 있게) */
+interface DoneSale {
+  saleId: number
+  at: string
+  amount: number
+  paymentMethod: PaymentMethod | null
+  /** 증정만 등록했으면 증정 개수 */
+  giftOnly: number | null
+}
+
+/** 가져감·팔림·증정·판매액 */
 function totals(items: FairItem[]) {
   return items.reduce(
-    (acc, i) => ({ brought: acc.brought + i.brought, sold: acc.sold + i.sold, amount: acc.amount + i.sold * i.unitPrice }),
-    { brought: 0, sold: 0, amount: 0 },
+    (acc, i) => ({
+      brought: acc.brought + i.brought,
+      sold: acc.sold + i.sold,
+      gift: acc.gift + i.gift,
+      amount: acc.amount + i.sold * i.unitPrice,
+    }),
+    { brought: 0, sold: 0, gift: 0, amount: 0 },
   )
 }
 
 function SellView({ fair }: { fair: FairDetail }) {
   const { profile } = useAuth()
-  const sell = useSellFairItem(fair.fairId)
+  const register = useRegisterFairSale(fair.fairId)
+  const cancel = useCancelFairSale(fair.fairId)
   const [filter, setFilter] = useState(ALL)
-  /** 방금 +1 한 것 (되돌리기 막대에 보여 줘요) */
-  const [last, setLast] = useState<{ kind: FairItem['kind']; itemId: number; name: string } | null>(null)
+  /** 이번 판매에 담은 것: itemKey → 개수·증정 */
+  const [cart, setCart] = useState<Record<string, { quantity: number; gift: boolean }>>({})
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [done, setDone] = useState<DoneSale | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   // 사람 목록: 나 먼저
@@ -63,22 +92,67 @@ function SellView({ fair }: { fair: FairDetail }) {
   const shown = filter === ALL ? fair.items : fair.items.filter((i) => ownerKey(i) === filter)
   const all = totals(fair.items)
   const part = totals(shown)
+  const lines: CartLine[] = fair.items
+    .filter((i) => cart[itemKey(i)])
+    .map((item) => ({ item, quantity: cart[itemKey(item)].quantity, gift: cart[itemKey(item)].gift }))
 
-  function record(item: FairItem, delta: 1 | -1) {
+  /** 타일: 하나 담기(+1) / 하나 빼기(−1) */
+  function change(item: FairItem, delta: 1 | -1) {
     setError(null)
-    if (delta === 1) {
-      setLast({ kind: item.kind, itemId: item.itemId, name: item.name })
-      navigator.vibrate?.(15) // 안드로이드 폰은 짧게 떨려요
-    } else {
-      setLast(null)
-    }
-    sell.mutateAsync({ kind: item.kind, itemId: item.itemId, delta }).catch((err: unknown) => {
-      setError(toAppError(err).message)
-      setLast(null)
+    setDone(null)
+    if (delta === 1) navigator.vibrate?.(15) // 안드로이드 폰은 짧게 떨려요
+    setCart((c) => {
+      const key = itemKey(item)
+      const quantity = (c[key]?.quantity ?? 0) + delta
+      const next = { ...c }
+      if (quantity > 0) next[key] = { quantity, gift: c[key]?.gift ?? false }
+      else delete next[key]
+      return next
     })
   }
 
-  const lastItem = last && fair.items.find((i) => i.kind === last.kind && i.itemId === last.itemId)
+  /** 확인 창: 개수·증정 고치기 / 줄 빼기 */
+  function changeLine(line: CartLine, patch: { quantity?: number; gift?: boolean }) {
+    setError(null)
+    setCart((c) => ({ ...c, [itemKey(line.item)]: { quantity: line.quantity, gift: line.gift, ...patch } }))
+  }
+  function removeLine(line: CartLine) {
+    setError(null)
+    setCart((c) => {
+      const next = { ...c }
+      delete next[itemKey(line.item)]
+      if (Object.keys(next).length === 0) setSheetOpen(false)
+      return next
+    })
+  }
+
+  async function onRegister(paymentMethod: PaymentMethod | null) {
+    setError(null)
+    const amount = lines.reduce((sum, l) => sum + lineAmount(l), 0)
+    const giftOnly = lines.every((l) => l.gift) ? lines.reduce((sum, l) => sum + l.quantity, 0) : null
+    try {
+      const saleId = await register.mutateAsync({
+        paymentMethod,
+        items: lines.map((l) => ({ kind: l.item.kind, itemId: l.item.itemId, quantity: l.quantity, gift: l.gift })),
+      })
+      setCart({})
+      setSheetOpen(false)
+      setDone({ saleId, at: new Date().toISOString(), amount, paymentMethod, giftOnly })
+      navigator.vibrate?.([15, 60, 15])
+    } catch (err) {
+      setError(toAppError(err).message)
+    }
+  }
+
+  async function onCancel(sale: DoneSale) {
+    setError(null)
+    try {
+      await cancel.mutateAsync(sale.saleId)
+      setDone(null)
+    } catch (err) {
+      setError(toAppError(err).message)
+    }
+  }
 
   return (
     <div className="page">
@@ -100,9 +174,13 @@ function SellView({ fair }: { fair: FairDetail }) {
           </div>
           <div>
             <span className="label">남음</span>
-            <span className="value">{num(part.brought - part.sold)}</span>
+            <span className="value">{num(part.brought - part.sold - part.gift)}</span>
           </div>
         </div>
+        <Link to={`/fairs/${fair.fairId}/sales`} className="card-link-row">
+          <span>판매 기록 {num(fair.saleCount)}건</span>
+          <Icon name="next" size={18} />
+        </Link>
       </section>
 
       {owners.length > 1 && (
@@ -126,38 +204,76 @@ function SellView({ fair }: { fair: FairDetail }) {
         <div className="sell-grid">
           {shown.map((item) => (
             <SellTile
-              key={`${item.kind}-${item.itemId}`}
+              key={itemKey(item)}
               item={item}
+              inCart={cart[itemKey(item)]?.quantity ?? 0}
               showOwner={filter === ALL && owners.length > 1}
-              onSell={() => record(item, 1)}
-              onUndo={() => record(item, -1)}
+              onAdd={() => change(item, 1)}
+              onRemove={() => change(item, -1)}
             />
           ))}
         </div>
       )}
 
-      {(error || lastItem) && (
-        <div className="sell-bar" role="status">
-          {error ? (
-            <>
-              <span className="warn-text">{error}</span>
-              <button type="button" className="btn btn-ghost" onClick={() => setError(null)}>
-                닫기
-              </button>
-            </>
-          ) : (
-            lastItem && (
+      {lines.length > 0 ? (
+        <CartBar
+          lines={lines}
+          onOpen={() => {
+            setError(null)
+            setSheetOpen(true)
+          }}
+          onClear={() => {
+            setCart({})
+            setError(null)
+          }}
+        />
+      ) : (
+        (done || error) && (
+          <div className="sell-bar" role="status">
+            {error ? (
               <>
-                <span>
-                  <strong>{lastItem.name}</strong> 1개 팔림 · 팔림 {num(lastItem.sold)}
-                </span>
-                <button type="button" className="btn btn-ghost" onClick={() => record(lastItem, -1)}>
-                  되돌리기
+                <span className="warn-text">{error}</span>
+                <button type="button" className="btn btn-ghost" onClick={() => setError(null)}>
+                  닫기
                 </button>
               </>
-            )
-          )}
-        </div>
+            ) : (
+              done && (
+                <>
+                  <span>
+                    <span className="num">{timeLabel(done.at)}</span>{' '}
+                    {done.giftOnly !== null ? (
+                      <>
+                        증정 등록 · <strong className="num">{num(done.giftOnly)}개</strong>
+                      </>
+                    ) : (
+                      <>
+                        판매 등록 · <strong className="num">{won(done.amount)}</strong>
+                        {done.paymentMethod && ` · ${PAYMENT_LABEL[done.paymentMethod]}`}
+                      </>
+                    )}
+                  </span>
+                  <button type="button" className="btn btn-ghost" disabled={cancel.isPending} onClick={() => onCancel(done)}>
+                    {cancel.isPending ? '취소하는 중…' : '취소'}
+                  </button>
+                </>
+              )
+            )}
+          </div>
+        )
+      )}
+
+      {sheetOpen && lines.length > 0 && (
+        <SaleSheet
+          lines={lines}
+          paymentMethods={fair.paymentMethods}
+          pending={register.isPending}
+          error={error}
+          onChange={changeLine}
+          onRemove={removeLine}
+          onRegister={onRegister}
+          onClose={() => setSheetOpen(false)}
+        />
       )}
     </div>
   )

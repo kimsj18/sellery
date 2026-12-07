@@ -27,6 +27,8 @@ export const queryKeys = {
   fairs: ['fairs'] as const,
   /** 페어 하나 (가져가는 책·굿즈 포함) */
   fair: (fairId: number) => ['fair', fairId] as const,
+  /** 페어 판매 기록 (페어 이름 아래라서 페어를 새로 부르면 같이 새로 불러와요) */
+  fairSales: (fairId: number) => ['fair', fairId, 'sales'] as const,
   /** 내 팀 목록 */
   teams: ['teams'] as const,
   /** 팀 하나 (팀원 포함) */

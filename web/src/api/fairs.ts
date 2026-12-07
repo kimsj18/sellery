@@ -1,12 +1,24 @@
 import { supabase } from './client'
 import { AppError, check, toAppError } from './errors'
 import { photoUrl } from './photos'
-import type { Fair, FairDetail, FairInput, FairItem, FairItemKind, MyFairItemsSave, NewFair } from './types'
+import type {
+  Fair,
+  FairDetail,
+  FairInput,
+  FairItem,
+  FairSale,
+  FairSaleLine,
+  MyFairItemsSave,
+  NewFair,
+  NewFairSale,
+  PaymentMethod,
+} from './types'
 
 // 페어: 혼자 나가면 fairs.user_id, 팀으로 나가면 fairs.studio_id를 채워요.
 // 팀 페어는 팀원 모두가 보고 고쳐요. 품목(fair_books, fair_goods)은 팀원 것만 넣을 수 있어요. (DB가 막아요)
 
-const LIST_COLUMNS = 'fair_id, name, start_on, end_on, place, studio_id, studios(name), fair_books(count), fair_goods(count)'
+const LIST_COLUMNS =
+  'fair_id, name, start_on, end_on, place, payment_methods, studio_id, studios(name), fair_books(count), fair_goods(count)'
 
 type ListRow = {
   fair_id: number
@@ -14,6 +26,7 @@ type ListRow = {
   start_on: string
   end_on: string | null
   place: string | null
+  payment_methods: string[]
   studio_id: number | null
   studios: { name: string } | null
   fair_books: { count: number }[]
@@ -30,7 +43,15 @@ function toFair(r: ListRow): Fair {
     teamId: r.studio_id,
     teamName: r.studios?.name ?? null,
     itemCount: (r.fair_books[0]?.count ?? 0) + (r.fair_goods[0]?.count ?? 0),
+    paymentMethods: toPaymentMethods(r.payment_methods),
   }
+}
+
+const PAYMENT_ORDER: PaymentMethod[] = ['CASH', 'CARD', 'TRANSFER']
+
+/** DB 값 중 아는 것만, 늘 같은 순서(현금·카드·계좌이체)로 */
+function toPaymentMethods(values: string[]): PaymentMethod[] {
+  return PAYMENT_ORDER.filter((m) => values.includes(m))
 }
 
 /** 내 페어 (혼자 나간 것 + 내 팀 것). 최근 날짜가 위. */
@@ -47,8 +68,9 @@ export async function getFair(fairId: number): Promise<FairDetail> {
     .from('fairs')
     .select(
       `${LIST_COLUMNS}, memo,
-       books:fair_books(fair_book_id, book_id, brought_quantity, sold_quantity, unit_price, books(title, cover_path, user_id, users(nickname))),
-       goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, unit_price, goods(name, photo_path, user_id, users(nickname)))`,
+       books:fair_books(fair_book_id, book_id, brought_quantity, sold_quantity, gift_quantity, sample_quantity, unit_price, books(title, cover_path, user_id, users(nickname))),
+       goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, unit_price, goods(name, photo_path, user_id, users(nickname))),
+       sales:fair_sales(count)`,
     )
     .eq('fair_id', fairId)
     .maybeSingle()
@@ -66,6 +88,8 @@ export async function getFair(fairId: number): Promise<FairDetail> {
       ownerNickname: b.books?.users?.nickname ?? '',
       brought: b.brought_quantity,
       sold: b.sold_quantity,
+      gift: b.gift_quantity,
+      sample: b.sample_quantity,
       unitPrice: b.unit_price,
     })),
     ...row.goods.map((g) => ({
@@ -78,11 +102,13 @@ export async function getFair(fairId: number): Promise<FairDetail> {
       ownerNickname: g.goods?.users?.nickname ?? '',
       brought: g.brought_quantity,
       sold: g.sold_quantity,
+      gift: g.gift_quantity,
+      sample: 0,
       unitPrice: g.unit_price,
     })),
   ]
 
-  return { ...toFair(row), memo: row.memo, items }
+  return { ...toFair(row), memo: row.memo, items, saleCount: row.sales[0]?.count ?? 0 }
 }
 
 /** 페어 만들기. 새 페어 ID를 돌려줘요. */
@@ -96,19 +122,32 @@ export async function createFair(input: NewFair): Promise<number> {
   const row = check(
     await supabase
       .from('fairs')
-      .insert({ name: input.name, start_on: input.startOn, end_on: input.endOn, place: input.place, ...owner })
+      .insert({
+        name: input.name,
+        start_on: input.startOn,
+        end_on: input.endOn,
+        place: input.place,
+        payment_methods: input.paymentMethods,
+        ...owner,
+      })
       .select('fair_id')
       .single(),
   )
   return row.fair_id
 }
 
-/** 페어 이름·날짜·장소 고치기. 누구랑 나가는지는 바꾸지 않아요. */
+/** 페어 이름·날짜·장소·결제 방법 고치기. 누구랑 나가는지는 바꾸지 않아요. */
 export async function updateFair(fairId: number, input: FairInput): Promise<void> {
   const updated = check(
     await supabase
       .from('fairs')
-      .update({ name: input.name, start_on: input.startOn, end_on: input.endOn, place: input.place })
+      .update({
+        name: input.name,
+        start_on: input.startOn,
+        end_on: input.endOn,
+        place: input.place,
+        payment_methods: input.paymentMethods,
+      })
       .eq('fair_id', fairId)
       .select('fair_id'),
   )
@@ -123,12 +162,18 @@ export async function deleteFair(fairId: number): Promise<void> {
 
 /**
  * 내 책·굿즈 고르기 저장.
- * 넣을 것은 upsert(이미 있으면 가져갈 수량·판매가만 고쳐요, 판 수량은 그대로), 뺄 것은 지워요.
+ * 넣을 것은 upsert(이미 있으면 가져갈 수량·샘플북·판매가만 고쳐요, 판 수량은 그대로), 뺄 것은 지워요.
  */
 export async function saveMyFairItems({ fairId, upsert, remove }: MyFairItemsSave): Promise<void> {
   const bookRows = upsert
     .filter((i) => i.kind === 'book')
-    .map((i) => ({ fair_id: fairId, book_id: i.refId, brought_quantity: i.brought, unit_price: i.unitPrice }))
+    .map((i) => ({
+      fair_id: fairId,
+      book_id: i.refId,
+      brought_quantity: i.brought,
+      sample_quantity: i.sample,
+      unit_price: i.unitPrice,
+    }))
   const goodsRows = upsert
     .filter((i) => i.kind === 'goods')
     .map((i) => ({ fair_id: fairId, goods_id: i.refId, brought_quantity: i.brought, unit_price: i.unitPrice }))
@@ -151,9 +196,71 @@ export async function saveMyFairItems({ fairId, upsert, remove }: MyFairItemsSav
 }
 
 /**
- * 판매 기록: 팔린 수 +1(팔림) 또는 -1(되돌리기). 팀원 누구나 돼요.
- * DB에서 바로 더해서 여러 명이 동시에 눌러도 꼬이지 않아요. 바뀐 팔린 수를 돌려줘요.
+ * 판매 등록: 담은 책·굿즈를 한 번에 저장하고 시간을 찍어요. 팀원 누구나 돼요.
+ * 증정으로 체크한 줄은 0원으로 남고 판 수량과 따로 세요.
+ * DB가 판 수량·증정 수량까지 한꺼번에 바꾸고, 남은 것보다 많으면 전부 취소해요. 새 판매 ID를 돌려줘요.
  */
-export async function sellFairItem(kind: FairItemKind, itemId: number, delta: 1 | -1): Promise<number> {
-  return check(await supabase.rpc('fair_sell', { p_kind: kind, p_item_id: itemId, p_delta: delta }))
+export async function registerFairSale({ fairId, paymentMethod, items }: NewFairSale): Promise<number> {
+  return check(
+    await supabase.rpc('register_fair_sale', {
+      p_fair_id: fairId,
+      p_items: items.map((i) => ({ kind: i.kind, item_id: i.itemId, quantity: i.quantity, gift: i.gift })),
+      // 결제 방법을 안 정한 페어나 증정만 있을 때는 빼고 보내요(DB에서 null)
+      ...(paymentMethod ? { p_payment_method: paymentMethod } : {}),
+    }),
+  )
+}
+
+/** 판매 지우기(잘못 등록한 것). 판 수량·증정 수량도 돌아와요. */
+export async function cancelFairSale(saleId: number): Promise<void> {
+  check(await supabase.rpc('cancel_fair_sale', { p_fair_sale_id: saleId }))
+}
+
+/** 페어 판매 기록 (최근이 위) */
+export async function listFairSales(fairId: number): Promise<FairSale[]> {
+  const rows = check(
+    await supabase
+      .from('fair_sales')
+      .select(
+        `fair_sale_id, sold_at, payment_method, user_id, users(nickname),
+         fair_sale_items(fair_sale_item_id, fair_book_id, fair_goods_id, quantity, unit_price, is_gift,
+           fair_books(books(title)), fair_goods(goods(name)))`,
+      )
+      .eq('fair_id', fairId)
+      .order('sold_at', { ascending: false })
+      .order('fair_sale_id', { ascending: false }),
+  )
+
+  return rows.map((r) => {
+    const lines: FairSaleLine[] = [...r.fair_sale_items]
+      .sort((a, b) => a.fair_sale_item_id - b.fair_sale_item_id)
+      .map((i) =>
+        i.fair_book_id !== null
+          ? {
+              kind: 'book' as const,
+              itemId: i.fair_book_id,
+              name: i.fair_books?.books?.title ?? '볼 수 없는 책',
+              quantity: i.quantity,
+              unitPrice: i.unit_price,
+              gift: i.is_gift,
+            }
+          : {
+              kind: 'goods' as const,
+              itemId: i.fair_goods_id ?? 0,
+              name: i.fair_goods?.goods?.name ?? '볼 수 없는 굿즈',
+              quantity: i.quantity,
+              unitPrice: i.unit_price,
+              gift: i.is_gift,
+            },
+      )
+    return {
+      saleId: r.fair_sale_id,
+      soldAt: r.sold_at,
+      paymentMethod: toPaymentMethods(r.payment_method ? [r.payment_method] : [])[0] ?? null,
+      sellerUserId: r.user_id,
+      sellerNickname: r.users?.nickname ?? '',
+      lines,
+      amount: lines.reduce((sum, l) => sum + l.quantity * l.unitPrice, 0),
+    }
+  })
 }

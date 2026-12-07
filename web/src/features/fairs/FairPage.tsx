@@ -4,7 +4,8 @@ import { toAppError } from '../../api/errors'
 import type { FairDetail, FairItem } from '../../api/types'
 import { DeleteButton } from '../../components/DeleteButton'
 import { PageHeader } from '../../components/PageHeader'
-import { num, periodDots, won } from '../../lib/format'
+import { Icon } from '../../components/Icon'
+import { num, PAYMENT_LABEL, periodDots, won } from '../../lib/format'
 import { useAuth } from '../auth/useAuth'
 import { FairForm } from './FairForm'
 import { useDeleteFair, useFair } from './hooks'
@@ -58,11 +59,16 @@ function groupByOwner(items: FairItem[], myUserId: number | undefined): OwnerGro
   return [...groups.values()].sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.nickname.localeCompare(b.nickname))
 }
 
-/** 가져감·팔림·판매액 합계 */
+/** 가져감·팔림·증정·판매액 합계 */
 function sum(items: FairItem[]) {
   return items.reduce(
-    (acc, i) => ({ brought: acc.brought + i.brought, sold: acc.sold + i.sold, amount: acc.amount + i.sold * i.unitPrice }),
-    { brought: 0, sold: 0, amount: 0 },
+    (acc, i) => ({
+      brought: acc.brought + i.brought,
+      sold: acc.sold + i.sold,
+      gift: acc.gift + i.gift,
+      amount: acc.amount + i.sold * i.unitPrice,
+    }),
+    { brought: 0, sold: 0, gift: 0, amount: 0 },
   )
 }
 
@@ -97,6 +103,11 @@ function FairView({ fair }: { fair: FairDetail }) {
                   {fair.place}
                 </span>
               )}
+              <span className="muted" style={{ fontSize: 13 }}>
+                {fair.paymentMethods.length > 0
+                  ? `결제 ${fair.paymentMethods.map((m) => PAYMENT_LABEL[m]).join(' · ')}`
+                  : '결제 방법을 안 정했어요'}
+              </span>
             </div>
             <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>
               고치기
@@ -113,9 +124,13 @@ function FairView({ fair }: { fair: FairDetail }) {
             </div>
             <div>
               <span className="label">남음</span>
-              <span className="value">{num(total.brought - total.sold)}</span>
+              <span className="value">{num(total.brought - total.sold - total.gift)}</span>
             </div>
           </div>
+          <Link to={`/fairs/${fair.fairId}/sales`} className="card-link-row">
+            <span>판매 기록 {num(fair.saleCount)}건</span>
+            <Icon name="next" size={18} />
+          </Link>
         </section>
       )}
 
@@ -193,10 +208,14 @@ function OwnerCard({ group }: { group: OwnerGroup }) {
               </span>
               <span className="muted num" style={{ fontSize: 13 }}>
                 {won(item.unitPrice)}
+                {item.sample > 0 && ` · 샘플북 ${num(item.sample)}권`}
               </span>
             </div>
             <span className="num" style={{ fontSize: 14, whiteSpace: 'nowrap', textAlign: 'right' }}>
-              <span className={item.sold >= item.brought ? 'warn-text' : undefined}>팔림 {num(item.sold)}</span>
+              <span className={item.sold + item.gift >= item.brought ? 'warn-text' : undefined}>
+                팔림 {num(item.sold)}
+                {item.gift > 0 && ` · 증정 ${num(item.gift)}`}
+              </span>
               <span className="muted">
                 {' '}
                 / {num(item.brought)}

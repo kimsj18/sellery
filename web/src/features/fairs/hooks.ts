@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createFair, deleteFair, getFair, listFairs, saveMyFairItems, sellFairItem, updateFair } from '../../api/fairs'
-import type { FairDetail, FairInput, FairItemKind, MyFairItemsSave, NewFair } from '../../api/types'
+import {
+  cancelFairSale,
+  createFair,
+  deleteFair,
+  getFair,
+  listFairSales,
+  listFairs,
+  registerFairSale,
+  saveMyFairItems,
+  updateFair,
+} from '../../api/fairs'
+import type { FairInput, MyFairItemsSave, NewFair, NewFairSale } from '../../api/types'
 import { queryKeys } from '../../lib/queryKeys'
 
 export function useFairs() {
@@ -44,8 +54,9 @@ export function useDeleteFair() {
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.fairs }),
-        // 페어에서 판 수량이 재고 계산에 들어가요.
+        // 페어에서 판 수량·샘플북이 재고 계산에 들어가요.
         queryClient.invalidateQueries({ queryKey: queryKeys.books }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.goods }),
       ]),
   })
 }
@@ -58,50 +69,47 @@ export function useSaveMyFairItems() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.fair(fairId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.fairs }),
+        // 샘플북은 내 재고에서 빠져요.
         queryClient.invalidateQueries({ queryKey: queryKeys.books }),
       ]),
   })
 }
 
-export interface SellInput {
-  kind: FairItemKind
-  itemId: number
-  delta: 1 | -1
+/** 판매 기록. live면 팀원이 등록한 것도 보이게 15초마다 새로 불러와요. */
+export function useFairSales(fairId: number, { live = false }: { live?: boolean } = {}) {
+  return useQuery({
+    queryKey: queryKeys.fairSales(fairId),
+    queryFn: () => listFairSales(fairId),
+    refetchInterval: live ? 15_000 : false,
+  })
 }
 
-/**
- * 판매 기록(+1 팔림, -1 되돌리기).
- * 누르자마자 화면 숫자를 바꾸고(서버를 기다리지 않아요), 실패하면 그 한 번만 되돌려요.
- * 빠르게 여러 번 눌러도 마지막 기록이 끝난 뒤에 한 번만 새로 불러와요.
- */
-export function useSellFairItem(fairId: number) {
+/** 판매가 바뀌면: 페어(판 수량·판매 기록)와 내 책·굿즈 재고를 새로 불러와요. */
+function useRefreshAfterSale(fairId: number) {
   const queryClient = useQueryClient()
-  const key = queryKeys.fair(fairId)
-  const mutationKey = ['fair-sell', fairId]
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: queryKeys.fair(fairId) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.books }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.goods }),
+    ])
+}
 
-  const apply = ({ kind, itemId, delta }: SellInput) =>
-    queryClient.setQueryData<FairDetail>(key, (fair) =>
-      fair && {
-        ...fair,
-        items: fair.items.map((i) => (i.kind === kind && i.itemId === itemId ? { ...i, sold: i.sold + delta } : i)),
-      },
-    )
-
+/** 판매 등록 (담은 것 한 번에, 시간이 찍혀요) */
+export function useRegisterFairSale(fairId: number) {
+  const refresh = useRefreshAfterSale(fairId)
   return useMutation({
-    mutationKey,
-    mutationFn: ({ kind, itemId, delta }: SellInput) => sellFairItem(kind, itemId, delta),
-    onMutate: async (input) => {
-      await queryClient.cancelQueries({ queryKey: key })
-      apply(input)
-    },
-    onError: (_err, input) => apply({ ...input, delta: input.delta === 1 ? -1 : 1 }),
-    onSettled: () => {
-      if (queryClient.isMutating({ mutationKey }) > 1) return
-      return Promise.all([
-        queryClient.invalidateQueries({ queryKey: key }),
-        // 페어에서 판 수량이 책 재고 계산에 들어가요.
-        queryClient.invalidateQueries({ queryKey: queryKeys.books }),
-      ])
-    },
+    mutationFn: (input: Omit<NewFairSale, 'fairId'>) => registerFairSale({ ...input, fairId }),
+    // 실패해도(누가 먼저 팔아서 모자람 등) 남은 수량을 새로 보여 줘요.
+    onSettled: refresh,
+  })
+}
+
+/** 판매 지우기 (잘못 등록한 것, 판 수량이 돌아와요) */
+export function useCancelFairSale(fairId: number) {
+  const refresh = useRefreshAfterSale(fairId)
+  return useMutation({
+    mutationFn: (saleId: number) => cancelFairSale(saleId),
+    onSettled: refresh,
   })
 }

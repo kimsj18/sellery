@@ -56,3 +56,11 @@ export function numberOrNull(v: string): number | null {
 
 export const DEAL_LABEL = { CONSIGN: '위탁', CASH: '현매' } as const
 export const DELIVERY_LABEL = { IN: '입고', RETURN: '반품' } as const
+/** 페어 결제 방법. 이 순서로 보여 줘요. */
+export const PAYMENT_LABEL = { CASH: '현금', CARD: '카드', TRANSFER: '계좌이체' } as const
+
+/** 시각(timestamptz) → 기기 시간 기준 "14:05" */
+export function timeLabel(timestamp: string): string {
+  const d = new Date(timestamp)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}

@@ -7,6 +7,7 @@ import { BringPage } from '../features/fairs/BringPage'
 import { NewFairPage } from '../features/fairs/FairForm'
 import { FairPage } from '../features/fairs/FairPage'
 import { FairsPage } from '../features/fairs/FairsPage'
+import { SalesPage } from '../features/fairs/SalesPage'
 import { SellPage } from '../features/fairs/SellPage'
 import { GoodsFormPage } from '../features/goods/GoodsFormPage'
 import { GoodsPage } from '../features/goods/GoodsPage'
@@ -49,6 +50,7 @@ export const router = createBrowserRouter([
       { path: 'fairs/:fairId', element: <FairPage /> },
       { path: 'fairs/:fairId/bring', element: <BringPage /> },
       { path: 'fairs/:fairId/sell', element: <SellPage /> },
+      { path: 'fairs/:fairId/sales', element: <SalesPage /> },
       { path: 'teams', element: <TeamsPage /> },
       { path: 'teams/:teamId', element: <TeamPage /> },
       { path: 'me', element: <MePage /> },
