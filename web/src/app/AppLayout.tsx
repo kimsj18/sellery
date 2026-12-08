@@ -9,7 +9,7 @@ import { useReceivedInvites } from '../features/teams/hooks'
  */
 const TABS: { to: string; label: string; icon: IconName; also: string[] }[] = [
   { to: '/books', label: '내 책', icon: 'book', also: ['/goods'] },
-  { to: '/deliveries', label: '입고', icon: 'box', also: ['/shops'] },
+  { to: '/deliveries', label: '입고', icon: 'box', also: ['/settlements', '/shops'] },
   { to: '/fairs', label: '페어', icon: 'fair', also: ['/teams'] },
   { to: '/me', label: '나', icon: 'person', also: [] },
 ]

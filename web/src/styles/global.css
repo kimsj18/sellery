@@ -2428,3 +2428,243 @@ textarea.memo-input {
   display: grid;
   place-items: center;
 }
+
+/* ---------- 정산 ---------- */
+
+.settle-big {
+  font-size: 18px;
+}
+
+.settle-left {
+  color: var(--brand);
+}
+
+/* 받은 돈은 자리가 길어서(1,234,500원) 칸을 넓게 */
+.settle-money-stats {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+}
+
+.settle-money {
+  font-size: 16px;
+  padding-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* 정산 탭: 서점 카드 */
+.settle-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settle-shop .card-meta {
+  margin-bottom: 0;
+}
+
+.settle-shop-name {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settle-shop-name .book-title {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+
+.settle-done {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+
+.settle-shop-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px dashed var(--line);
+  padding-top: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.settle-paid {
+  color: var(--ink);
+}
+
+.settle-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--brand);
+  font-weight: 600;
+}
+
+/* 서점 화면: 위탁 입고 · 정산 완료 · 판매중 */
+.settle-shop-stats {
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+  margin-top: 4px;
+}
+
+/* 정산 입력: 팔린 책 */
+.settle-books {
+  list-style: none;
+  margin: -6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settle-book {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+}
+
+.settle-book-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.settle-book-head .book-title {
+  font-size: 17px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.settle-book-head .stepper {
+  flex-shrink: 0;
+}
+
+.settle-book-price {
+  font-size: 12px;
+}
+
+.settle-rate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settle-rate .input-suffix {
+  width: 112px;
+}
+
+.settle-rate .input {
+  min-height: 40px;
+}
+
+.settle-book-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ink);
+  border-top: 1px dashed var(--line);
+  padding-top: 6px;
+}
+
+/* 정산 입력: 계산한 금액 */
+.settle-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settle-sum-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.settle-sum-total {
+  font-size: 20px;
+}
+
+.settle-status {
+  border-radius: var(--r-sm);
+  padding: 8px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--paper);
+  color: var(--muted);
+}
+
+.settle-status[data-tone='ok'] {
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.settle-status[data-tone='warn'] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.settle-note {
+  font-size: 13px;
+}
+
+.settle-after {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px dashed var(--line);
+  padding-top: 10px;
+  font-size: 14px;
+}
+
+.settle-after .num {
+  font-size: 16px;
+}
+
+.settle-after strong {
+  font-size: 20px;
+  font-weight: 500;
+}
+
+/* 서점 화면: 정산 기록 */
+.settle-record {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.settle-record .card-meta {
+  margin-bottom: 2px;
+}
+
+.settle-record-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.settle-record-total .num {
+  font-size: 18px;
+}
+
+.settle-record-line {
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+.settle-record .btn-block {
+  min-height: 40px;
+  font-size: 14px;
+}

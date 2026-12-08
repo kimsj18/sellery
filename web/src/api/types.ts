@@ -184,6 +184,37 @@ export interface DeliveryUpdate {
   memo: string | null
 }
 
+// ---------- 정산 ----------
+// 위탁으로 넣은 서점에서 돈이 들어오면 적어요. 정산한 권수만큼 서점에 남은 수량(v_shop_stock)이 줄어요.
+
+/** 정산 한 줄 = 서점 × 책 하나 */
+export interface Settlement {
+  settlementId: number
+  shopId: number
+  bookId: number | null
+  goodsId: number | null
+  itemName: string
+  /** 이번 정산이 덮는 기간 (지난 정산 다음 날 ~ 받은 날) */
+  periodStart: string
+  periodEnd: string
+  soldQuantity: number
+  /** 이 책 몫으로 받은 금액 */
+  amount: number
+  /** 받은 날. 없으면 아직 안 받음 */
+  paidOn: string | null
+  memo: string | null
+  /** 한 번에 저장한 줄들은 이 시각이 같아요 (정산 한 번으로 묶어 보여 줘요) */
+  createdAt: string
+}
+
+/** 정산하기 화면 한 번 = 여러 책. 저장할 때 책마다 한 줄로 나눠요. */
+export interface NewSettlement {
+  shopId: number
+  paidOn: string
+  periodStart: string
+  items: { bookId: number; soldQuantity: number; amount: number }[]
+}
+
 // ---------- 굿즈 ----------
 // 화면에서는 사진·이름·가격만 받아요. (goods 표의 수량·제작비·메모 칸은 비워 둬요)
 

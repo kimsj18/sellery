@@ -15,6 +15,8 @@ import { DeliveriesPage } from '../features/deliveries/DeliveriesPage'
 import { DeliveryFormPage } from '../features/deliveries/DeliveryFormPage'
 import { DeliveryPage } from '../features/deliveries/DeliveryPage'
 import { MePage } from '../features/me/MePage'
+import { SettlementFormPage } from '../features/settlements/SettlementFormPage'
+import { SettlementsPage } from '../features/settlements/SettlementsPage'
 import { ShopPage } from '../features/shops/ShopPage'
 import { ShopsPage } from '../features/shops/ShopsPage'
 import { TeamPage } from '../features/teams/TeamPage'
@@ -43,6 +45,8 @@ export const router = createBrowserRouter([
       { path: 'deliveries/new', element: <DeliveryFormPage /> },
       { path: 'deliveries/:deliveryId', element: <DeliveryPage /> },
       { path: 'deliveries/:deliveryId/edit', element: <DeliveryFormPage /> },
+      { path: 'settlements', element: <SettlementsPage /> },
+      { path: 'settlements/new', element: <SettlementFormPage /> },
       { path: 'shops', element: <ShopsPage /> },
       { path: 'shops/:shopId', element: <ShopPage /> },
       { path: 'fairs', element: <FairsPage /> },

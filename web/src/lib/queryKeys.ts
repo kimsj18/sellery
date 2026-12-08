@@ -19,6 +19,10 @@ export const queryKeys = {
   shopStock: ['shop-stock'] as const,
   /** 서점 × 품목 수량 (서점이나 책으로 좁힌 것) */
   shopStockOf: (filter: { bookId?: number; shopId?: number }) => ['shop-stock', filter] as const,
+  /** 정산 기록 (서점으로 좁힌 목록도 이 이름 아래라서 같이 새로 불러와요) */
+  settlements: ['settlements'] as const,
+  /** 서점으로 좁힌 정산 기록 */
+  settlementsOf: (filter: { shopId?: number }) => ['settlements', filter] as const,
   /** 내 굿즈 목록 */
   goods: ['goods'] as const,
   /** 굿즈 하나 (고치기 화면) */

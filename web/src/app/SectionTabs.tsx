@@ -21,13 +21,14 @@ export function ItemTabs() {
   )
 }
 
-/** 입고 메뉴: 입고 기록 · 서점 */
+/** 입고 메뉴: 입고 기록 · 정산 · 서점 */
 export function DeliveryTabs() {
   return (
     <SubTabs
       label="입고 나누기"
       tabs={[
         { to: '/deliveries', label: '입고 기록' },
+        { to: '/settlements', label: '정산' },
         { to: '/shops', label: '서점' },
       ]}
     />
