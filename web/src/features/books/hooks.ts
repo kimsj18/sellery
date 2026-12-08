@@ -31,6 +31,8 @@ export function useUpdateBook() {
         // 입고 목록·서점별 수량에 책 이름이 나와요.
         queryClient.invalidateQueries({ queryKey: queryKeys.deliveries }),
         queryClient.invalidateQueries({ queryKey: queryKeys.shopStock }),
+        // 정가를 바꾸면 안 끝난 페어의 판매가도 DB가 같이 바꿔요(fair_price_follows_list_price).
+        queryClient.invalidateQueries({ queryKey: queryKeys.fairEach }),
       ]),
   })
 }

@@ -42,6 +42,8 @@ export function useUpdateGoods() {
         queryClient.invalidateQueries({ queryKey: queryKeys.goodsItem(input.goodsId) }),
         // 입고 목록에 굿즈 이름이 나와요.
         queryClient.invalidateQueries({ queryKey: queryKeys.deliveries }),
+        // 정가를 바꾸면 안 끝난 페어의 판매가도 DB가 같이 바꿔요(fair_price_follows_list_price).
+        queryClient.invalidateQueries({ queryKey: queryKeys.fairEach }),
       ]),
   })
 }

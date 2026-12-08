@@ -9,14 +9,18 @@ import { num, numberOrNull, today, won } from '../../lib/format'
 import { useDeliveries } from '../deliveries/hooks'
 import { useShops, useShopStock } from '../shops/hooks'
 import { findCounts, periodStartFor, rateFor, splitAmount, unitPrice } from './calc'
-import { useCreateSettlement, useSettlements } from './hooks'
+import { CashPayForm } from './CashPayForm'
+import { useCashDeliveries, useCreateSettlement, useSettlements } from './hooks'
 
-/** 정산 저장 뒤 서점 화면에 띄울 안내 (location.state) */
+/** 정산·현매 입금 저장 뒤 서점 화면에 띄울 안내 (location.state) */
 export interface SettledState {
-  settled: { before: number; after: number }
+  /** 위탁 정산: 판매중 권수가 어떻게 바뀌었는지 */
+  settled?: { before: number; after: number }
+  /** 현매 입금 확인: 몇 건, 얼마 */
+  cashPaid?: { count: number; amount: number }
 }
 
-/** 정산 입력 (/settlements/new?shop=3) */
+/** 정산 입력 (/settlements/new?shop=3). 현매 입금은 ?type=cash */
 export function SettlementFormPage() {
   const [params] = useSearchParams()
   const shopId = Number(params.get('shop'))
@@ -42,10 +46,11 @@ function SettlementLoader({ shopId }: { shopId: number }) {
   const { data: stock } = useShopStock({ shopId })
   const { data: deliveries } = useDeliveries({ shopId })
   const { data: settlements } = useSettlements({ shopId })
+  const { data: cash } = useCashDeliveries(shopId)
   const shop = shops?.find((s) => s.shopId === shopId)
 
-  if (shop && stock && deliveries && settlements) {
-    return <SettlementForm shop={shop} stock={stock} deliveries={deliveries} settlements={settlements} />
+  if (shop && stock && deliveries && settlements && cash) {
+    return <SettlementScreen shop={shop} stock={stock} deliveries={deliveries} settlements={settlements} cash={cash} />
   }
   return (
     <div className="page">
@@ -60,6 +65,64 @@ function SettlementLoader({ shopId }: { shopId: number }) {
         </p>
       ) : (
         <p className="muted">불러오는 중…</p>
+      )}
+    </div>
+  )
+}
+
+/**
+ * 위탁 정산과 현매 입금 중 하나를 골라요(그 서점에 있는 것만). 둘 다 없으면 정산할 게 없다고 알려 줘요.
+ * 고른 것은 주소(?type=cash)에 남겨서 뒤로 가기·새로고침에도 그대로예요.
+ */
+function SettlementScreen({
+  shop,
+  stock,
+  deliveries,
+  settlements,
+  cash,
+}: {
+  shop: Shop
+  stock: ShopStock[]
+  deliveries: Delivery[]
+  settlements: Settlement[]
+  cash: Delivery[]
+}) {
+  const [params, setParams] = useSearchParams()
+  // SettlementForm의 줄(위탁으로 넣고 아직 남은 책)과 같은 조건
+  const hasConsign = stock.some((r) => r.bookId !== null && r.consignIn > 0 && r.remaining > 0)
+  const unpaid = cash.filter((d) => d.paidOn === null)
+  const hasCash = unpaid.length > 0
+  const wanted = params.get('type') === 'cash' ? 'cash' : 'consign'
+  const mode = wanted === 'cash' ? (hasCash ? 'cash' : 'consign') : hasConsign ? 'consign' : 'cash'
+  const pick = (type: 'consign' | 'cash') =>
+    setParams(type === 'cash' ? { shop: String(shop.shopId), type } : { shop: String(shop.shopId) }, { replace: true })
+
+  return (
+    <div className="page">
+      <PageHeader title={`${shop.name} 정산`} back="/settlements" />
+
+      {hasConsign && hasCash && (
+        <div className="segmented" role="group" aria-label="정산 종류">
+          <button type="button" aria-pressed={mode === 'consign'} onClick={() => pick('consign')}>
+            위탁 정산
+          </button>
+          <button type="button" aria-pressed={mode === 'cash'} onClick={() => pick('cash')}>
+            현매 입금 <span className="num">{num(unpaid.length)}</span>
+          </button>
+        </div>
+      )}
+
+      {!hasConsign && !hasCash ? (
+        <div className="card empty">
+          <p>이 서점은 지금 정산할 게 없어요.</p>
+          <Link to={`/shops/${shop.shopId}`} className="btn btn-outline">
+            서점 기록 보기
+          </Link>
+        </div>
+      ) : mode === 'cash' ? (
+        <CashPayForm key="cash" shop={shop} unpaid={unpaid} />
+      ) : (
+        <SettlementForm key="consign" shop={shop} stock={stock} deliveries={deliveries} settlements={settlements} />
       )}
     </div>
   )
@@ -180,152 +243,139 @@ function SettlementForm({
   }
 
   return (
-    <div className="page">
-      <PageHeader title={`${shop.name} 정산`} back="/settlements" />
+    <form
+      className="form"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void save()
+      }}
+    >
+      <section className="card form">
+        <Field label="받은 날" required>
+          {(id) => (
+            <input
+              id={id}
+              className="input num"
+              type="date"
+              required
+              value={paidOn}
+              onChange={(e) => setPaidOn(e.target.value)}
+            />
+          )}
+        </Field>
+        <Field label="받은 금액" required hint="통장에 들어온 금액 그대로 적어요.">
+          {(id) => (
+            <div className="input-suffix">
+              <input
+                id={id}
+                className="input num"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="예: 52,500"
+                value={amount ? num(amount) : ''}
+                onChange={(e) => {
+                  setAmountText(e.target.value.replace(/\D/g, '').slice(0, 10))
+                  setManual(null)
+                }}
+              />
+              <span>원</span>
+            </div>
+          )}
+        </Field>
+      </section>
 
-      {lines.length === 0 ? (
-        <div className="card empty">
-          <p>이 서점에 판매중인 책이 없어요.</p>
-          <Link to={`/shops/${shop.shopId}`} className="btn btn-outline">
-            서점 기록 보기
-          </Link>
-        </div>
-      ) : (
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault()
-            void save()
-          }}
-        >
-          <section className="card form">
-            <Field label="받은 날" required>
-              {(id) => (
-                <input
-                  id={id}
-                  className="input num"
-                  type="date"
-                  required
-                  value={paidOn}
-                  onChange={(e) => setPaidOn(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label="받은 금액" required hint="통장에 들어온 금액 그대로 적어요.">
-              {(id) => (
-                <div className="input-suffix">
-                  <input
-                    id={id}
-                    className="input num"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="예: 52,500"
-                    value={amount ? num(amount) : ''}
-                    onChange={(e) => {
-                      setAmountText(e.target.value.replace(/\D/g, '').slice(0, 10))
-                      setManual(null)
-                    }}
-                  />
-                  <span>원</span>
+      <div className="section-head">
+        <h2 className="section-title">팔린 책</h2>
+        <span id={ratesHintId} className="muted" style={{ fontSize: 12 }}>
+          공급가 = 정가 × 공급률
+        </span>
+      </div>
+      <ul className="settle-books" aria-describedby={ratesHintId}>
+        {lines.map((l) => {
+          const n = countOf(l.id)
+          return (
+            <li key={l.id} className="card settle-book">
+              <div className="settle-book-head">
+                <span className="book-title">{l.title}</span>
+                <Stepper label={l.title} min={0} max={l.left} value={n} onChange={(v) => setCount(l.id, v)} />
+              </div>
+              {l.knownRate !== null ? (
+                <span className="num muted settle-book-price">
+                  {won(l.price)} × {l.knownRate}% = {won(l.unit)}
+                </span>
+              ) : (
+                <div className="settle-rate">
+                  <span className="num muted settle-book-price">{won(l.price)} ×</span>
+                  <div className="input-suffix">
+                    <input
+                      aria-label={`${l.title} 공급률`}
+                      className="input num"
+                      inputMode="decimal"
+                      placeholder="공급률"
+                      value={rates[l.id] ?? ''}
+                      onChange={(e) => setRates((r) => ({ ...r, [l.id]: e.target.value }))}
+                    />
+                    <span>%</span>
+                  </div>
+                  {l.rate !== null && <span className="num muted settle-book-price">= {won(l.unit)}</span>}
                 </div>
               )}
-            </Field>
-          </section>
-
-          <div className="section-head">
-            <h2 className="section-title">팔린 책</h2>
-            <span id={ratesHintId} className="muted" style={{ fontSize: 12 }}>
-              공급가 = 정가 × 공급률
-            </span>
-          </div>
-          <ul className="settle-books" aria-describedby={ratesHintId}>
-            {lines.map((l) => {
-              const n = countOf(l.id)
-              return (
-                <li key={l.id} className="card settle-book">
-                  <div className="settle-book-head">
-                    <span className="book-title">{l.title}</span>
-                    <Stepper label={l.title} min={0} max={l.left} value={n} onChange={(v) => setCount(l.id, v)} />
-                  </div>
-                  {l.knownRate !== null ? (
-                    <span className="num muted settle-book-price">
-                      {won(l.price)} × {l.knownRate}% = {won(l.unit)}
-                    </span>
-                  ) : (
-                    <div className="settle-rate">
-                      <span className="num muted settle-book-price">{won(l.price)} ×</span>
-                      <div className="input-suffix">
-                        <input
-                          aria-label={`${l.title} 공급률`}
-                          className="input num"
-                          inputMode="decimal"
-                          placeholder="공급률"
-                          value={rates[l.id] ?? ''}
-                          onChange={(e) => setRates((r) => ({ ...r, [l.id]: e.target.value }))}
-                        />
-                        <span>%</span>
-                      </div>
-                      {l.rate !== null && <span className="num muted settle-book-price">= {won(l.unit)}</span>}
-                    </div>
-                  )}
-                  <div className="settle-book-foot num">
-                    <span>남은 {num(l.left)}권</span>
-                    <span className={n > 0 ? undefined : 'muted'}>
-                      {n > 0 ? `${num(n)}권 × ${num(l.unit)} = ${won(n * l.unit)}` : '안 팔림'}
-                    </span>
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-
-          <section className="card settle-sum" aria-live="polite">
-            <div className="settle-sum-row">
-              <span className="muted">
-                계산한 금액 · <span className="num">{num(sold)}권</span>
-              </span>
-              <span className="num settle-sum-total">{won(computed)}</span>
-            </div>
-            <p className="settle-status" data-tone={tone}>
-              {status}
-            </p>
-            {note && <p className="muted settle-note">{note}</p>}
-            {found.exact.length > 1 && (
-              <div className="chip-row" role="group" aria-label="금액이 맞는 조합">
-                {found.exact.map((combo, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    className="check-pill"
-                    aria-pressed={sameCounts(combo)}
-                    onClick={() => setManual(combo)}
-                  >
-                    {lines
-                      .filter((l) => (combo[l.id] ?? 0) > 0)
-                      .map((l) => `${l.title} ${combo[l.id]}권`)
-                      .join(' · ')}
-                  </button>
-                ))}
+              <div className="settle-book-foot num">
+                <span>남은 {num(l.left)}권</span>
+                <span className={n > 0 ? undefined : 'muted'}>
+                  {n > 0 ? `${num(n)}권 × ${num(l.unit)} = ${won(n * l.unit)}` : '안 팔림'}
+                </span>
               </div>
-            )}
-            <div className="settle-after">
-              <span>정산하면 판매중</span>
-              <span className="num">
-                {num(leftAll)}권 → <strong className="settle-left">{num(leftAll - sold)}권</strong>
-              </span>
-            </div>
-          </section>
+            </li>
+          )
+        })}
+      </ul>
 
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
-          <button type="submit" className="btn btn-primary btn-block" disabled={create.isPending}>
-            {create.isPending ? '저장하는 중…' : '정산 저장'}
-          </button>
-        </form>
+      <section className="card settle-sum" aria-live="polite">
+        <div className="settle-sum-row">
+          <span className="muted">
+            계산한 금액 · <span className="num">{num(sold)}권</span>
+          </span>
+          <span className="num settle-sum-total">{won(computed)}</span>
+        </div>
+        <p className="settle-status" data-tone={tone}>
+          {status}
+        </p>
+        {note && <p className="muted settle-note">{note}</p>}
+        {found.exact.length > 1 && (
+          <div className="chip-row" role="group" aria-label="금액이 맞는 조합">
+            {found.exact.map((combo, i) => (
+              <button
+                key={i}
+                type="button"
+                className="check-pill"
+                aria-pressed={sameCounts(combo)}
+                onClick={() => setManual(combo)}
+              >
+                {lines
+                  .filter((l) => (combo[l.id] ?? 0) > 0)
+                  .map((l) => `${l.title} ${combo[l.id]}권`)
+                  .join(' · ')}
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="settle-after">
+          <span>정산하면 판매중</span>
+          <span className="num">
+            {num(leftAll)}권 → <strong className="settle-left">{num(leftAll - sold)}권</strong>
+          </span>
+        </div>
+      </section>
+
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
       )}
-    </div>
+      <button type="submit" className="btn btn-primary btn-block" disabled={create.isPending}>
+        {create.isPending ? '저장하는 중…' : '정산 저장'}
+      </button>
+    </form>
   )
 }

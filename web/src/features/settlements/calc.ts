@@ -20,6 +20,16 @@ export function rateFor(bookId: number, deliveries: Delivery[], shopRate: number
   return last?.supplyRate ?? shopRate
 }
 
+/**
+ * 현매 입고 금액 = 부수 × 정가 × 공급률 (입고 때 공급률, 없으면 서점 기본). 정가·공급률을 모르면 null.
+ * DB의 입금 대기(v_unpaid)와 같은 계산이에요.
+ */
+export function cashAmount(d: Delivery, shopRate: number | null): number | null {
+  const rate = d.supplyRate ?? shopRate
+  if (d.price === null || rate === null) return null
+  return Math.round((d.quantity * d.price * rate) / 100)
+}
+
 export interface Pick {
   id: number
   /** 공급가. 모르면 0 (찾기에서 빠져요) */
@@ -157,6 +167,47 @@ export function groupSettlements(rows: Settlement[]): SettlementGroup[] {
     groups.set(key, g)
   }
   return [...groups.values()]
+}
+
+/** 같은 날 입금 확인한 현매 입고 묶음 (서점 화면 정산 기록) */
+export interface CashPaidGroup {
+  key: string
+  paidOn: string
+  /** 계산한 금액 합계 (금액을 모르는 입고는 빼고) */
+  amount: number
+  quantity: number
+  lines: { d: Delivery; amount: number | null }[]
+}
+
+/** 입금 확인한 현매 입고를 받은 날로 묶어요. 입금 대기(paidOn 없음)는 빼요. */
+export function groupCashPaid(cash: Delivery[], shopRate: number | null): CashPaidGroup[] {
+  const groups = new Map<string, CashPaidGroup>()
+  for (const d of cash) {
+    if (!d.paidOn) continue
+    const amount = cashAmount(d, shopRate)
+    const g = groups.get(d.paidOn) ?? { key: `cash|${d.paidOn}`, paidOn: d.paidOn, amount: 0, quantity: 0, lines: [] }
+    g.amount += amount ?? 0
+    g.quantity += d.quantity
+    g.lines.push({ d, amount })
+    groups.set(d.paidOn, g)
+  }
+  return [...groups.values()]
+}
+
+/** 현매 입고 합계: 입금 대기 금액·건수, 입금 확인 금액 (금액을 모르는 입고는 금액에서 빼고 건수만 세요) */
+export function cashSummary(cash: Delivery[], shopRate: number | null) {
+  const sum = { quantity: 0, paid: 0, unpaid: 0, unpaidCount: 0, unpaidUnknown: 0 }
+  for (const d of cash) {
+    const amount = cashAmount(d, shopRate)
+    sum.quantity += d.quantity
+    if (d.paidOn) sum.paid += amount ?? 0
+    else {
+      sum.unpaid += amount ?? 0
+      sum.unpaidCount += 1
+      if (amount === null) sum.unpaidUnknown += 1
+    }
+  }
+  return sum
 }
 
 /** "2026-12-08" → 올해면 "12.08", 아니면 "2025.12.08" */

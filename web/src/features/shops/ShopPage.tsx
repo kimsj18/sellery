@@ -4,10 +4,12 @@ import { toAppError } from '../../api/errors'
 import type { Shop } from '../../api/types'
 import { MemoText } from '../../components/MemoField'
 import { PageHeader } from '../../components/PageHeader'
-import { DEAL_LABEL, num } from '../../lib/format'
+import { DEAL_LABEL, num, won } from '../../lib/format'
 import { DeliveryList } from '../deliveries/DeliveryList'
 import { useDeliveries } from '../deliveries/hooks'
-import { useSettlements } from '../settlements/hooks'
+import { cashSummary } from '../settlements/calc'
+import { CashLine } from '../settlements/CashLine'
+import { useCashDeliveries, useSettlements } from '../settlements/hooks'
 import type { SettledState } from '../settlements/SettlementFormPage'
 import { SettlementList } from '../settlements/SettlementList'
 import { useShops, useShopStock } from './hooks'
@@ -53,12 +55,15 @@ function ShopView({ shop }: { shop: Shop }) {
   const { data: stock } = useShopStock({ shopId: shop.shopId })
   const { data: deliveries } = useDeliveries({ shopId: shop.shopId, bookId })
   const { data: settlements } = useSettlements({ shopId: shop.shopId })
-  // 정산을 막 저장하고 왔으면 남은 권수가 어떻게 바뀌었는지 알려 줘요
-  const settled = (useLocation().state as SettledState | null)?.settled
+  const { data: cash } = useCashDeliveries(shop.shopId)
+  // 정산·현매 입금을 막 저장하고 왔으면 무엇이 바뀌었는지 알려 줘요
+  const state = useLocation().state as SettledState | null
+  const settled = state?.settled
+  const cashPaid = state?.cashPaid
   // 정산 입력 화면 아래쪽에서 저장해도 안내가 보이게 맨 위로
   useEffect(() => {
-    if (settled) window.scrollTo({ top: 0 })
-  }, [settled])
+    if (settled || cashPaid) window.scrollTo({ top: 0 })
+  }, [settled, cashPaid])
   const filteredTitle = bookId ? stock?.find((r) => r.bookId === bookId)?.itemName : undefined
   // 위탁으로 남아 있거나 현매로 보낸 적이 있는 것만
   const items = (stock ?? []).filter((r) => r.remaining > 0 || r.cashIn > 0)
@@ -68,6 +73,7 @@ function ShopView({ shop }: { shop: Shop }) {
     settled: consign.reduce((sum, r) => sum + r.settled, 0),
     left: consign.reduce((sum, r) => sum + Math.max(0, r.remaining), 0),
   }
+  const cashSum = cash && cash.length > 0 ? cashSummary(cash, shop.supplyRate) : null
 
   return (
     <div className="page">
@@ -86,6 +92,11 @@ function ShopView({ shop }: { shop: Shop }) {
       {settled && !editing && (
         <p className="form-notice" role="status">
           정산을 저장했어요. 판매중 {num(settled.before)}권 → {num(settled.after)}권
+        </p>
+      )}
+      {cashPaid && !editing && (
+        <p className="form-notice" role="status">
+          현매 {num(cashPaid.count)}건, {won(cashPaid.amount)} 입금을 확인했어요.
         </p>
       )}
 
@@ -134,6 +145,7 @@ function ShopView({ shop }: { shop: Shop }) {
               </div>
             </div>
           )}
+          {cashSum && <CashLine sum={cashSum} />}
         </section>
       )}
 
@@ -173,22 +185,22 @@ function ShopView({ shop }: { shop: Shop }) {
         )}
       </section>
 
-      {total.sent > 0 && (
+      {(total.sent > 0 || cashSum) && (
         <section className="form" aria-label="정산 기록">
           <div className="section-head">
             <h2 className="section-title">정산 기록</h2>
-            {total.left > 0 && (
+            {(total.left > 0 || (cashSum?.unpaidCount ?? 0) > 0) && (
               <Link to={`/settlements/new?shop=${shop.shopId}`} className="btn btn-ghost">
-                정산 입력
+                {total.left > 0 ? '정산 입력' : '입금 확인'}
               </Link>
             )}
           </div>
-          {settlements && settlements.length === 0 && (
+          {settlements && cash && settlements.length === 0 && !cash.some((d) => d.paidOn) && (
             <div className="card empty">
               <p>아직 정산한 적이 없어요.</p>
             </div>
           )}
-          {settlements && <SettlementList rows={settlements} />}
+          {settlements && cash && <SettlementList rows={settlements} cash={cash} shopRate={shop.supplyRate} />}
         </section>
       )}
 

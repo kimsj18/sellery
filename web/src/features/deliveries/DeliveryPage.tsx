@@ -104,7 +104,15 @@ function DeliveryView({ delivery: d }: { delivery: Delivery }) {
           {d.deliveryType === 'IN' && d.dealType === 'CASH' && (
             <div>
               <dt>현매 입금</dt>
-              <dd className={d.paidOn ? 'num' : 'warn-text'}>{d.paidOn ? `${dateDot(d.paidOn)} 입금` : '입금 대기'}</dd>
+              {d.paidOn ? (
+                <dd className="num">{dateDot(d.paidOn)} 입금</dd>
+              ) : (
+                <dd>
+                  <span className="warn-text">입금 대기</span>
+                  {' · '}
+                  <Link to={`/settlements/new?shop=${d.shopId}&type=cash`}>입금 확인</Link>
+                </dd>
+              )}
             </div>
           )}
           {d.price !== null && (

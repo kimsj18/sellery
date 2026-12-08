@@ -11,6 +11,10 @@ export const queryKeys = {
   deliveries: ['deliveries'] as const,
   /** 책이나 서점으로 좁힌 입고 목록 */
   deliveriesOf: (filter: { bookId?: number; shopId?: number }) => ['deliveries', filter] as const,
+  /** 현매 입고 (정산 화면). 입고 목록 이름 아래라서 입고를 바꾸면 같이 새로 불러와요 */
+  cashDeliveries: (shopId?: number) => ['deliveries', 'cash', shopId ?? 'all'] as const,
+  /** 입고 한 줄 전부 (현매 입금을 확인하면 같이 새로 불러와요) */
+  deliveryEach: ['delivery'] as const,
   /** 입고 한 줄 (고치기 화면) */
   delivery: (deliveryId: number) => ['delivery', deliveryId] as const,
   /** 내 서점 목록 */
@@ -29,12 +33,16 @@ export const queryKeys = {
   goodsItem: (goodsId: number) => ['goods-item', goodsId] as const,
   /** 내 페어 목록 (혼자 + 내 팀) */
   fairs: ['fairs'] as const,
+  /** 페어 하나하나 전부 (정가·닉네임이 바뀌면 같이 새로 불러와요) */
+  fairEach: ['fair'] as const,
   /** 페어 하나 (가져가는 책·굿즈 포함) */
   fair: (fairId: number) => ['fair', fairId] as const,
   /** 페어 판매 기록 (페어 이름 아래라서 페어를 새로 부르면 같이 새로 불러와요) */
   fairSales: (fairId: number) => ['fair', fairId, 'sales'] as const,
   /** 내 팀 목록 */
   teams: ['teams'] as const,
+  /** 팀 하나하나 전부 (닉네임이 바뀌면 같이 새로 불러와요) */
+  teamEach: ['team'] as const,
   /** 팀 하나 (팀원 포함) */
   team: (teamId: number) => ['team', teamId] as const,
   /** 팀장이 보낸 초대 */

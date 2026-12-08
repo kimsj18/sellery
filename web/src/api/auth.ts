@@ -111,6 +111,15 @@ export async function updateMyBgColor(userId: number, bgColor: string | null): P
   if (rows.length === 0) throw new AppError('배경색을 저장하지 못했어요. 다시 로그인해 주세요.')
 }
 
+/** 닉네임(작가명) 저장. 팀원 화면·페어 판매 기록·팀 초대에 이 이름이 보여요. */
+export async function updateMyNickname(userId: number, nickname: string): Promise<void> {
+  const { data, error } = await supabase.from('users').update({ nickname }).eq('user_id', userId).select('user_id')
+  if (error?.code === '23505') throw new AppError('이미 쓰는 닉네임이에요. 다른 이름으로 해 주세요.')
+  if (error?.code === '23514') throw new AppError('닉네임을 적어 주세요.')
+  if (error) throw toAppError(error)
+  if (!data?.length) throw new AppError('닉네임을 저장하지 못했어요. 다시 로그인해 주세요.')
+}
+
 function toLoginProvider(value: unknown): LoginProvider {
   return value === 'kakao' || value === 'google' ? value : 'email'
 }
