@@ -11,10 +11,6 @@ export const queryKeys = {
   deliveries: ['deliveries'] as const,
   /** 책이나 서점으로 좁힌 입고 목록 */
   deliveriesOf: (filter: { bookId?: number; shopId?: number }) => ['deliveries', filter] as const,
-  /** 현매 입고 (정산 화면). 입고 목록 이름 아래라서 입고를 바꾸면 같이 새로 불러와요 */
-  cashDeliveries: (shopId?: number) => ['deliveries', 'cash', shopId ?? 'all'] as const,
-  /** 입고 한 줄 전부 (현매 입금을 확인하면 같이 새로 불러와요) */
-  deliveryEach: ['delivery'] as const,
   /** 입고 한 줄 (고치기 화면) */
   delivery: (deliveryId: number) => ['delivery', deliveryId] as const,
   /** 내 서점 목록 */

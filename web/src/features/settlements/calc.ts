@@ -1,8 +1,10 @@
-import type { Delivery, Settlement } from '../../api/types'
+import type { DealType, Delivery, Settlement } from '../../api/types'
 import { dateDot, today } from '../../lib/format'
 
-// 정산 계산. 받은 금액 → 공급가(정가 × 공급률)로 몇 권 팔렸는지 찾아요.
+// 정산 계산. 받은 금액 → 공급가(정가 × 공급률)로 몇 권인지 찾아요.
+// 위탁은 팔린 권수, 현매는 서점이 산 책 중 값을 받은 권수예요. 계산은 같아요.
 // 2026-12-08 사용자: "얼마를 받았다고 입력하면 공급률 계산해서 몇권이 팔렸고 몇권이 남아서 판매중인지"
+// 2026-12-09 사용자: "정산에 입금대기는 하지말자 내가 정산등록을 하는거야 어느서점에서 얼마입력하면"
 
 /** 공급가 = 정가 × 공급률 (원 단위 반올림) */
 export function unitPrice(price: number, rate: number): number {
@@ -10,28 +12,24 @@ export function unitPrice(price: number, rate: number): number {
 }
 
 /**
- * 이 서점에서 이 책의 공급률: 마지막으로 위탁 입고할 때 적은 공급률, 없으면 서점 기본 공급률.
+ * 이 서점에서 이 책의 공급률: 같은 방식(위탁·현매)으로 마지막 입고할 때 적은 공급률, 없으면 서점 기본 공급률.
  * deliveries는 최근 날짜가 위예요.
  */
-export function rateFor(bookId: number, deliveries: Delivery[], shopRate: number | null): number | null {
+export function rateFor(
+  bookId: number,
+  dealType: DealType,
+  deliveries: Delivery[],
+  shopRate: number | null,
+): number | null {
   const last = deliveries.find(
-    (d) => d.bookId === bookId && d.deliveryType === 'IN' && d.dealType === 'CONSIGN' && d.supplyRate !== null,
+    (d) => d.bookId === bookId && d.deliveryType === 'IN' && d.dealType === dealType && d.supplyRate !== null,
   )
   return last?.supplyRate ?? shopRate
 }
 
-/**
- * 현매 입고 금액 = 부수 × 정가 × 공급률 (입고 때 공급률, 없으면 서점 기본). 정가·공급률을 모르면 null.
- * DB의 입금 대기(v_unpaid)와 같은 계산이에요.
- */
-export function cashAmount(d: Delivery, shopRate: number | null): number | null {
-  const rate = d.supplyRate ?? shopRate
-  if (d.price === null || rate === null) return null
-  return Math.round((d.quantity * d.price * rate) / 100)
-}
-
 export interface Pick {
-  id: number
+  /** 정산 줄 (예: "CONSIGN:4") */
+  id: string
   /** 공급가. 모르면 0 (찾기에서 빠져요) */
   unit: number
   /** 서점에 남은 권수 (이보다 많이 팔릴 수 없어요) */
@@ -39,12 +37,12 @@ export interface Pick {
 }
 
 export interface Found {
-  /** 책 id → 권수 */
-  counts: Record<number, number>
+  /** 정산 줄 → 권수 */
+  counts: Record<string, number>
   /** 받은 금액 − 계산한 금액 */
   diff: number
   /** 금액이 딱 맞는 조합들 (최대 4개) */
-  exact: Record<number, number>[]
+  exact: Record<string, number>[]
 }
 
 /**
@@ -57,9 +55,9 @@ export function findCounts(amount: number, picks: Pick[]): Found {
   const cap: number[] = new Array(list.length + 1).fill(0)
   for (let i = list.length - 1; i >= 0; i--) cap[i] = cap[i + 1] + list[i].unit * list[i].left
 
-  const zero = () => Object.fromEntries(picks.map((p) => [p.id, 0])) as Record<number, number>
+  const zero = () => Object.fromEntries(picks.map((p) => [p.id, 0])) as Record<string, number>
   const now: number[] = new Array(list.length).fill(0)
-  const exact: Record<number, number>[] = []
+  const exact: Record<string, number>[] = []
   let best = { counts: now.slice(), abs: amount }
   let steps = 0
 
@@ -97,9 +95,9 @@ export function findCounts(amount: number, picks: Pick[]): Found {
  * 받은 금액을 책마다 나눠요. 계산한 금액 비율대로 나누고(내림) 끝전은 마지막 책에 붙여서,
  * 줄마다 더하면 받은 금액과 꼭 같고 0원 밑으로 안 내려가요. (서점이 수수료를 떼서 덜 줬어도 받은 그대로 남아요)
  */
-export function splitAmount(received: number, lines: { id: number; computed: number }[]): Record<number, number> {
+export function splitAmount(received: number, lines: { id: string; computed: number }[]): Record<string, number> {
   const total = lines.reduce((sum, l) => sum + l.computed, 0)
-  const result: Record<number, number> = {}
+  const result: Record<string, number> = {}
   let given = 0
   lines.forEach((l, i) => {
     const share =
@@ -122,13 +120,13 @@ export function nextDay(iso: string): string {
 }
 
 /**
- * 이번 정산 기간의 시작: 지난 정산 다음 날. 처음이면 이 서점에 처음 위탁 입고한 날.
+ * 이번 정산 기간의 시작: 지난 정산 다음 날. 처음이면 이 서점에 처음 입고한 날.
  * 받은 날보다 늦을 수는 없어요.
  */
 export function periodStartFor(paidOn: string, settlements: Settlement[], deliveries: Delivery[]): string {
   const lastEnd = settlements.reduce<string | null>((max, s) => (max === null || s.periodEnd > max ? s.periodEnd : max), null)
   const firstIn = deliveries
-    .filter((d) => d.deliveryType === 'IN' && d.dealType === 'CONSIGN')
+    .filter((d) => d.deliveryType === 'IN')
     .reduce<string | null>((min, d) => (min === null || d.deliveredOn < min ? d.deliveredOn : min), null)
   const start = lastEnd ? nextDay(lastEnd) : (firstIn ?? paidOn)
   return start > paidOn ? paidOn : start
@@ -167,47 +165,6 @@ export function groupSettlements(rows: Settlement[]): SettlementGroup[] {
     groups.set(key, g)
   }
   return [...groups.values()]
-}
-
-/** 같은 날 입금 확인한 현매 입고 묶음 (서점 화면 정산 기록) */
-export interface CashPaidGroup {
-  key: string
-  paidOn: string
-  /** 계산한 금액 합계 (금액을 모르는 입고는 빼고) */
-  amount: number
-  quantity: number
-  lines: { d: Delivery; amount: number | null }[]
-}
-
-/** 입금 확인한 현매 입고를 받은 날로 묶어요. 입금 대기(paidOn 없음)는 빼요. */
-export function groupCashPaid(cash: Delivery[], shopRate: number | null): CashPaidGroup[] {
-  const groups = new Map<string, CashPaidGroup>()
-  for (const d of cash) {
-    if (!d.paidOn) continue
-    const amount = cashAmount(d, shopRate)
-    const g = groups.get(d.paidOn) ?? { key: `cash|${d.paidOn}`, paidOn: d.paidOn, amount: 0, quantity: 0, lines: [] }
-    g.amount += amount ?? 0
-    g.quantity += d.quantity
-    g.lines.push({ d, amount })
-    groups.set(d.paidOn, g)
-  }
-  return [...groups.values()]
-}
-
-/** 현매 입고 합계: 입금 대기 금액·건수, 입금 확인 금액 (금액을 모르는 입고는 금액에서 빼고 건수만 세요) */
-export function cashSummary(cash: Delivery[], shopRate: number | null) {
-  const sum = { quantity: 0, paid: 0, unpaid: 0, unpaidCount: 0, unpaidUnknown: 0 }
-  for (const d of cash) {
-    const amount = cashAmount(d, shopRate)
-    sum.quantity += d.quantity
-    if (d.paidOn) sum.paid += amount ?? 0
-    else {
-      sum.unpaid += amount ?? 0
-      sum.unpaidCount += 1
-      if (amount === null) sum.unpaidUnknown += 1
-    }
-  }
-  return sum
 }
 
 /** "2026-12-08" → 올해면 "12.08", 아니면 "2025.12.08" */

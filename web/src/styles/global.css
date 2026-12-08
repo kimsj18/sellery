@@ -2440,9 +2440,8 @@ textarea.memo-input {
 }
 
 /* 받은 돈은 자리가 길어서(1,234,500원) 칸을 넓게 */
-/* 정산 탭 맨 위: 권수 하나, 돈 두 칸 */
-.settle-total-stats {
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.1fr) minmax(0, 1.1fr);
+.settle-money-stats {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
 }
 
 .settle-money {
@@ -2696,55 +2695,15 @@ textarea.memo-input {
   overflow-wrap: anywhere;
 }
 
-/* ---------- 정산: 현매 ---------- */
-
-/* 서점 카드의 "현매 5권 · 입금 대기 52,500원" */
-.settle-cash-line {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin: 8px 0 0;
-  font-size: 14px;
-}
-
-/* 현매 입금 확인: 체크하는 입고 한 줄 */
-.cash-pay-item {
-  padding: 0;
-}
-
-.cash-pay-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--tap);
-  padding: 12px 14px;
-  cursor: pointer;
-}
-
-.cash-pay-row input[type='checkbox'] {
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-  accent-color: var(--brand);
-}
-
-.cash-pay-text {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.cash-pay-amount {
-  flex-shrink: 0;
-  font-weight: 600;
-}
-
-/* 정산 기록: 현매 입고 날짜 */
-.settle-record-sub {
-  display: block;
-  font-weight: 400;
-  font-size: 12px;
+/* 정산: 한 서점에 위탁·현매가 섞였을 때 줄마다 붙이는 표시 */
+.settle-book-tag {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--f-body);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  vertical-align: 2px;
 }

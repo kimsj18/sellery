@@ -125,8 +125,12 @@ export interface ShopStock {
   consignIn: number
   cashIn: number
   returned: number
+  /** 위탁 정산 권수 */
   settled: number
+  /** 위탁 판매중 = 위탁 입고 − 반품 − 위탁 정산 */
   remaining: number
+  /** 현매 정산 권수 (현매 입고 − 이것 = 아직 정산 안 한 현매) */
+  cashSettled: number
 }
 
 /** 입고 기록을 책이나 서점으로 좁혀 볼 때 */
@@ -194,6 +198,8 @@ export interface Settlement {
   bookId: number | null
   goodsId: number | null
   itemName: string
+  /** 위탁 정산(팔린 권수) / 현매 정산(서점이 산 책값) */
+  dealType: DealType
   /** 이번 정산이 덮는 기간 (지난 정산 다음 날 ~ 받은 날) */
   periodStart: string
   periodEnd: string
@@ -212,7 +218,7 @@ export interface NewSettlement {
   shopId: number
   paidOn: string
   periodStart: string
-  items: { bookId: number; soldQuantity: number; amount: number }[]
+  items: { bookId: number; dealType: DealType; soldQuantity: number; amount: number }[]
 }
 
 // ---------- 굿즈 ----------

@@ -545,6 +545,7 @@ export type Database = {
           amount: number
           book_id: number | null
           created_at: string
+          deal_type: string
           goods_id: number | null
           memo: string | null
           paid_on: string | null
@@ -558,6 +559,7 @@ export type Database = {
           amount: number
           book_id?: number | null
           created_at?: string
+          deal_type?: string
           goods_id?: number | null
           memo?: string | null
           paid_on?: string | null
@@ -571,6 +573,7 @@ export type Database = {
           amount?: number
           book_id?: number | null
           created_at?: string
+          deal_type?: string
           goods_id?: number | null
           memo?: string | null
           paid_on?: string | null
@@ -871,6 +874,7 @@ export type Database = {
         Row: {
           book_id: number | null
           cash_in: number | null
+          cash_settled: number | null
           consign_in: number | null
           goods_id: number | null
           item_name: string | null

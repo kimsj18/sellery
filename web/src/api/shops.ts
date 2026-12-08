@@ -85,7 +85,7 @@ export async function deleteShop(shopId: number): Promise<void> {
 export async function listShopStock(filter: { shopId?: number; bookId?: number }): Promise<ShopStock[]> {
   let query = supabase
     .from('v_shop_stock')
-    .select('shop_id, shop_name, book_id, goods_id, item_name, consign_in, cash_in, returned, settled, remaining')
+    .select('shop_id, shop_name, book_id, goods_id, item_name, consign_in, cash_in, returned, settled, remaining, cash_settled')
   if (filter.shopId !== undefined) query = query.eq('shop_id', filter.shopId)
   if (filter.bookId !== undefined) query = query.eq('book_id', filter.bookId)
   const rows = check(await query)
@@ -102,5 +102,6 @@ export async function listShopStock(filter: { shopId?: number; bookId?: number }
       returned: Number(r.returned ?? 0),
       settled: Number(r.settled ?? 0),
       remaining: Number(r.remaining ?? 0),
+      cashSettled: Number(r.cash_settled ?? 0),
     }))
 }

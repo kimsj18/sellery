@@ -4,12 +4,10 @@ import { toAppError } from '../../api/errors'
 import type { Shop } from '../../api/types'
 import { MemoText } from '../../components/MemoField'
 import { PageHeader } from '../../components/PageHeader'
-import { DEAL_LABEL, num, won } from '../../lib/format'
+import { DEAL_LABEL, num } from '../../lib/format'
 import { DeliveryList } from '../deliveries/DeliveryList'
 import { useDeliveries } from '../deliveries/hooks'
-import { cashSummary } from '../settlements/calc'
-import { CashLine } from '../settlements/CashLine'
-import { useCashDeliveries, useSettlements } from '../settlements/hooks'
+import { useSettlements } from '../settlements/hooks'
 import type { SettledState } from '../settlements/SettlementFormPage'
 import { SettlementList } from '../settlements/SettlementList'
 import { useShops, useShopStock } from './hooks'
@@ -55,15 +53,12 @@ function ShopView({ shop }: { shop: Shop }) {
   const { data: stock } = useShopStock({ shopId: shop.shopId })
   const { data: deliveries } = useDeliveries({ shopId: shop.shopId, bookId })
   const { data: settlements } = useSettlements({ shopId: shop.shopId })
-  const { data: cash } = useCashDeliveries(shop.shopId)
-  // 정산·현매 입금을 막 저장하고 왔으면 무엇이 바뀌었는지 알려 줘요
-  const state = useLocation().state as SettledState | null
-  const settled = state?.settled
-  const cashPaid = state?.cashPaid
+  // 정산을 막 저장하고 왔으면 무엇이 바뀌었는지 알려 줘요
+  const settled = (useLocation().state as SettledState | null)?.settled
   // 정산 입력 화면 아래쪽에서 저장해도 안내가 보이게 맨 위로
   useEffect(() => {
-    if (settled || cashPaid) window.scrollTo({ top: 0 })
-  }, [settled, cashPaid])
+    if (settled) window.scrollTo({ top: 0 })
+  }, [settled])
   const filteredTitle = bookId ? stock?.find((r) => r.bookId === bookId)?.itemName : undefined
   // 위탁으로 남아 있거나 현매로 보낸 적이 있는 것만
   const items = (stock ?? []).filter((r) => r.remaining > 0 || r.cashIn > 0)
@@ -73,7 +68,12 @@ function ShopView({ shop }: { shop: Shop }) {
     settled: consign.reduce((sum, r) => sum + r.settled, 0),
     left: consign.reduce((sum, r) => sum + Math.max(0, r.remaining), 0),
   }
-  const cashSum = cash && cash.length > 0 ? cashSummary(cash, shop.supplyRate) : null
+  // 현매: 서점이 산 권수와 그중 정산(값을 받은) 권수
+  const cash = {
+    sent: (stock ?? []).reduce((sum, r) => sum + r.cashIn, 0),
+    settled: (stock ?? []).reduce((sum, r) => sum + r.cashSettled, 0),
+  }
+  const cashLeft = (stock ?? []).reduce((sum, r) => sum + Math.max(0, r.cashIn - r.cashSettled), 0)
 
   return (
     <div className="page">
@@ -91,12 +91,9 @@ function ShopView({ shop }: { shop: Shop }) {
 
       {settled && !editing && (
         <p className="form-notice" role="status">
-          정산을 저장했어요. 판매중 {num(settled.before)}권 → {num(settled.after)}권
-        </p>
-      )}
-      {cashPaid && !editing && (
-        <p className="form-notice" role="status">
-          현매 {num(cashPaid.count)}건, {won(cashPaid.amount)} 입금을 확인했어요.
+          정산을 저장했어요.
+          {settled.consign && ` 판매중 ${num(settled.consign.before)}권 → ${num(settled.consign.after)}권`}
+          {settled.cash !== undefined && ` 현매 ${num(settled.cash)}권 정산`}
         </p>
       )}
 
@@ -145,7 +142,18 @@ function ShopView({ shop }: { shop: Shop }) {
               </div>
             </div>
           )}
-          {cashSum && <CashLine sum={cashSum} />}
+          {cash.sent > 0 && (
+            <div className="stats settle-shop-stats" aria-label="현매">
+              <div>
+                <span className="label">현매 입고</span>
+                <span className="value settle-big">{num(cash.sent)}권</span>
+              </div>
+              <div>
+                <span className="label">정산 완료</span>
+                <span className="value settle-big">{num(cash.settled)}권</span>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -185,22 +193,22 @@ function ShopView({ shop }: { shop: Shop }) {
         )}
       </section>
 
-      {(total.sent > 0 || cashSum) && (
+      {(total.sent > 0 || cash.sent > 0) && (
         <section className="form" aria-label="정산 기록">
           <div className="section-head">
             <h2 className="section-title">정산 기록</h2>
-            {(total.left > 0 || (cashSum?.unpaidCount ?? 0) > 0) && (
+            {(total.left > 0 || cashLeft > 0) && (
               <Link to={`/settlements/new?shop=${shop.shopId}`} className="btn btn-ghost">
-                {total.left > 0 ? '정산 입력' : '입금 확인'}
+                정산 입력
               </Link>
             )}
           </div>
-          {settlements && cash && settlements.length === 0 && !cash.some((d) => d.paidOn) && (
+          {settlements && settlements.length === 0 && (
             <div className="card empty">
               <p>아직 정산한 적이 없어요.</p>
             </div>
           )}
-          {settlements && cash && <SettlementList rows={settlements} cash={cash} shopRate={shop.supplyRate} />}
+          {settlements && <SettlementList rows={settlements} />}
         </section>
       )}
 

@@ -3,7 +3,7 @@ import { toAppError } from '../../api/errors'
 import type { Delivery } from '../../api/types'
 import { MemoText } from '../../components/MemoField'
 import { PageHeader } from '../../components/PageHeader'
-import { DEAL_LABEL, DELIVERY_LABEL, dateDot, dateLabel, num, won } from '../../lib/format'
+import { DEAL_LABEL, DELIVERY_LABEL, dateLabel, num, won } from '../../lib/format'
 import { useDelivery } from './hooks'
 
 /**
@@ -101,20 +101,6 @@ function DeliveryView({ delivery: d }: { delivery: Delivery }) {
             <dt>세금계산서</dt>
             <dd>{d.taxInvoice ? '발행' : '발행 안 함'}</dd>
           </div>
-          {d.deliveryType === 'IN' && d.dealType === 'CASH' && (
-            <div>
-              <dt>현매 입금</dt>
-              {d.paidOn ? (
-                <dd className="num">{dateDot(d.paidOn)} 입금</dd>
-              ) : (
-                <dd>
-                  <span className="warn-text">입금 대기</span>
-                  {' · '}
-                  <Link to={`/settlements/new?shop=${d.shopId}&type=cash`}>입금 확인</Link>
-                </dd>
-              )}
-            </div>
-          )}
           {d.price !== null && (
             <div>
               <dt>정가</dt>

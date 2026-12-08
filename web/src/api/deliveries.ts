@@ -41,29 +41,6 @@ export async function listDeliveries(filter: DeliveryFilter = {}, limit = 200): 
   return rows.map(toDelivery)
 }
 
-/** 현매 입고 (입금 대기·입금 확인 모두). 정산 화면에서 써요. 최근 입고가 위. */
-export async function listCashDeliveries(shopId?: number): Promise<Delivery[]> {
-  let query = selectDeliveries().eq('delivery_type', 'IN').eq('deal_type', 'CASH')
-  if (shopId !== undefined) query = query.eq('shop_id', shopId)
-  const rows = check(await query.order('delivered_on', { ascending: false }).order('delivery_id', { ascending: false }))
-  return rows.map(toDelivery)
-}
-
-/** 현매 입금 확인(받은 날) 또는 취소(null). 한 번의 요청이라 전부 바뀌거나 전부 실패해요. */
-export async function markCashPaid(deliveryIds: number[], paidOn: string | null): Promise<void> {
-  if (deliveryIds.length === 0) throw new AppError('입금 확인할 현매 입고를 골라 주세요.')
-  const updated = check(
-    await supabase
-      .from('deliveries')
-      .update({ paid_on: paidOn })
-      .in('delivery_id', deliveryIds)
-      .eq('delivery_type', 'IN')
-      .eq('deal_type', 'CASH')
-      .select('delivery_id'),
-  )
-  if (updated.length === 0) throw new AppError('이 입고를 바꿀 권한이 없어요.')
-}
-
 /** 입고·반품 한 줄. 고치기 화면에서 써요. */
 export async function getDelivery(deliveryId: number): Promise<Delivery> {
   if (!Number.isInteger(deliveryId)) throw new AppError('기록을 찾을 수 없어요.')

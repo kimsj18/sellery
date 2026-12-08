@@ -1,10 +1,10 @@
 import type { QueryData } from '@supabase/supabase-js'
 import { supabase } from './client'
 import { AppError, check } from './errors'
-import type { NewSettlement, Settlement } from './types'
+import type { DealType, NewSettlement, Settlement } from './types'
 
 const COLUMNS =
-  'settlement_id, shop_id, book_id, goods_id, period_start, period_end, sold_quantity, amount, paid_on, memo, created_at, books(title), goods(name)'
+  'settlement_id, shop_id, book_id, goods_id, deal_type, period_start, period_end, sold_quantity, amount, paid_on, memo, created_at, books(title), goods(name)'
 
 const selectSettlements = () => supabase.from('settlements').select(COLUMNS)
 type SettlementRow = QueryData<ReturnType<typeof selectSettlements>>[number]
@@ -16,6 +16,7 @@ function toSettlement(r: SettlementRow): Settlement {
     bookId: r.book_id,
     goodsId: r.goods_id,
     itemName: r.books?.title ?? r.goods?.name ?? '',
+    dealType: r.deal_type as DealType,
     periodStart: r.period_start,
     periodEnd: r.period_end,
     soldQuantity: r.sold_quantity,
@@ -44,13 +45,14 @@ export async function createSettlement(input: NewSettlement): Promise<void> {
   const rows = input.items.map((item) => ({
     shop_id: input.shopId,
     book_id: item.bookId,
+    deal_type: item.dealType,
     period_start: input.periodStart,
     period_end: input.paidOn,
     sold_quantity: item.soldQuantity,
     amount: item.amount,
     paid_on: input.paidOn,
   }))
-  if (rows.length === 0) throw new AppError('팔린 책을 1권 이상 골라 주세요.')
+  if (rows.length === 0) throw new AppError('정산할 책을 1권 이상 골라 주세요.')
   check(await supabase.from('settlements').insert(rows))
 }
 
