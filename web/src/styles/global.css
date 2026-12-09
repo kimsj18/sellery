@@ -1853,6 +1853,21 @@ select.input {
   box-shadow: 0 0 0 3px var(--leaf-soft);
 }
 
+/* 날짜 칸: 아이폰 사파리는 날짜 칸에 글자 너비만큼 최소 너비를 줘서 칸 밖으로 삐져나오고(옆 칸과 겹침),
+   높이(min-height)도 안 따르고, 비어 있으면 더 낮아지고, 글자를 가운데 둬요. 다른 입력칸과 같게 맞춰요. */
+.input[type='date'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  display: block;
+  text-align: left;
+}
+
+.input[type='date']::-webkit-date-and-time-value {
+  min-height: 1.5em;
+  text-align: left;
+}
+
 /* 여러 줄 메모: 내용만큼 늘어나고, 아주 길면 안에서 스크롤 */
 textarea.memo-input {
   min-height: 96px;

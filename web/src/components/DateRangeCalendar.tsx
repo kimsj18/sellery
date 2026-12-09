@@ -17,9 +17,9 @@ function dayCount(start: string, end: string): number {
 }
 
 /**
- * 기간을 고르는 달력. 첫 번째로 누른 날이 시작, 두 번째로 누른 날이 끝이에요.
- * 같은 날을 두 번 누르면 하루짜리(start = end), 시작보다 앞 날을 누르면 그날이 시작이 돼요.
- * 끝까지 고른 뒤 또 누르면 그날부터 새로 골라요. 끝을 아직 안 골랐으면 end는 ''예요.
+ * 기간을 고르는 달력. 한 번 누르면 그날 하루짜리(end = ''), 다른 날을 한 번 더 누르면 기간이 돼요.
+ * 시작보다 앞 날을 누르면 두 날을 바꿔요(앞 날이 시작). 기간을 다 고른 뒤 또 누르면 그날 하루짜리로 새로 골라요.
+ * 2026-12-10 사용자: "하루면 그날 한번만 누르는거래" → 같은 날 두 번이 아니라 한 번.
  */
 export function DateRangeCalendar({
   start,
@@ -45,8 +45,12 @@ export function DateRangeCalendar({
     })
   }
 
+  // 하루짜리: 시작만 있거나 시작 = 끝
+  const oneDay = Boolean(start) && (!end || end === start)
+
   function pick(day: string) {
-    if (!start || end) onChange(day, '')
+    if (!oneDay) onChange(day, '')
+    else if (day === start) return
     else if (day < start) onChange(day, start)
     else onChange(start, day)
   }
@@ -85,7 +89,7 @@ export function DateRangeCalendar({
             .filter(Boolean)
             .join(' ')
           const dayClass = ['cal-day', (isStart || isEnd) && 'is-edge', day === todayIso && 'is-today'].filter(Boolean).join(' ')
-          const role = isStart && isEnd ? ', 하루' : isStart ? ', 시작' : isEnd ? ', 끝' : ''
+          const role = isStart && oneDay ? ', 하루' : isStart ? ', 시작' : isEnd ? ', 끝' : ''
           return (
             <span key={day} className={cellClass}>
               <button
@@ -103,14 +107,12 @@ export function DateRangeCalendar({
       </div>
       <p className="cal-summary" aria-live="polite">
         {!start ? (
-          <span className="muted">시작하는 날을 눌러요.</span>
-        ) : !end ? (
+          <span className="muted">날짜를 눌러요. 여러 날이면 시작하는 날과 끝나는 날을 차례로 눌러요.</span>
+        ) : oneDay ? (
           <>
-            <strong>{dateLabel(start)} –</strong>
-            <span className="muted">끝나는 날을 눌러요. 하루짜리면 같은 날을 한 번 더 눌러요.</span>
+            <strong>{dateLabel(start)} · 하루</strong>
+            <span className="muted">여러 날이면 끝나는 날을 눌러요.</span>
           </>
-        ) : start === end ? (
-          <strong>{dateLabel(start)} · 하루</strong>
         ) : (
           <strong>
             {dateLabel(start)} – {dateLabel(end)} · {dayCount(start, end)}일

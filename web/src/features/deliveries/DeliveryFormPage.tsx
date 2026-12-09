@@ -239,7 +239,7 @@ function DeliveryForm({ delivery, initialShop = null }: { delivery?: Delivery; i
             {(id) => (
               <input
                 id={id}
-                className="input num"
+                className="input"
                 type="date"
                 required
                 value={deliveredOn}

@@ -19,6 +19,7 @@ import { SettlementFormPage } from '../features/settlements/SettlementFormPage'
 import { SettlementsPage } from '../features/settlements/SettlementsPage'
 import { ShopPage } from '../features/shops/ShopPage'
 import { ShopsPage } from '../features/shops/ShopsPage'
+import { InviteAcceptPage } from '../features/teams/InviteAcceptPage'
 import { TeamPage } from '../features/teams/TeamPage'
 import { TeamsPage } from '../features/teams/TeamsPage'
 import { AppLayout } from './AppLayout'
@@ -57,6 +58,8 @@ export const router = createBrowserRouter([
       { path: 'fairs/:fairId/sales', element: <SalesPage /> },
       { path: 'teams', element: <TeamsPage /> },
       { path: 'teams/:teamId', element: <TeamPage /> },
+      // 초대 메일의 [초대 수락하기] (?team=팀 ID)
+      { path: 'invites/:inviteId', element: <InviteAcceptPage /> },
       { path: 'me', element: <MePage /> },
     ],
   },

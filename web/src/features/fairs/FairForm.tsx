@@ -40,9 +40,9 @@ export function FairForm({
   const updateFair = useUpdateFair()
   const [name, setName] = useState(fair?.name ?? '')
   const datesLabelId = useId()
-  // 새 페어는 비워 두고 달력에서 시작·끝을 차례로 눌러요. 고칠 땐 하루짜리도 끝(= 시작)까지 골라 둔 상태예요.
+  // 새 페어는 비워 두고 달력에서 골라요. 하루짜리는 endOn이 ''예요(한 번만 눌러요).
   const [startOn, setStartOn] = useState(fair?.startOn ?? '')
-  const [endOn, setEndOn] = useState(fair ? (fair.endOn ?? fair.startOn) : '')
+  const [endOn, setEndOn] = useState(fair?.endOn ?? '')
   const [place, setPlace] = useState(fair?.place ?? '')
   const [owner, setOwner] = useState(SOLO)
   // 새 페어는 현금을 골라 둬요. 판매 등록할 때 이 중에서 골라요.
@@ -55,12 +55,11 @@ export function FairForm({
     setError(null)
     if (!name.trim()) return setError('페어 이름을 적어 주세요.')
     if (!startOn) return setError('페어 날짜를 골라 주세요.')
-    if (!endOn) return setError('끝나는 날을 골라 주세요. 하루짜리면 같은 날을 한 번 더 눌러요.')
 
     const input = {
       name: name.trim(),
       startOn,
-      endOn: endOn !== startOn ? endOn : null,
+      endOn: endOn && endOn !== startOn ? endOn : null,
       place: textOrNull(place),
       // 늘 같은 순서로 저장해요
       paymentMethods: PAYMENT_METHODS.filter((m) => payments.includes(m)),

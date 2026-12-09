@@ -101,15 +101,30 @@ export async function listTeamInvites(teamId: number): Promise<TeamInvite[]> {
 }
 
 /**
- * 이메일로 초대 보내기 (팀장만). 이메일은 소문자로 저장해요.
+ * 이메일로 초대 보내기 (팀장만). 이메일은 소문자로 저장해요. 초대 ID를 돌려줘요.
  * 그 이메일이 가입돼 있는지는 알려 주지 않아요. (남의 가입 여부를 떠보지 못하게)
  */
-export async function inviteToTeam(teamId: number, email: string): Promise<void> {
-  const { error } = await supabase.from('studio_invites').insert({ studio_id: teamId, email: email.trim().toLowerCase() })
+export async function inviteToTeam(teamId: number, email: string): Promise<number> {
+  const { data, error } = await supabase
+    .from('studio_invites')
+    .insert({ studio_id: teamId, email: email.trim().toLowerCase() })
+    .select('studio_invite_id')
+    .single()
   if (error?.code === '23505') throw new AppError('이미 초대한 이메일이에요.')
   if (error?.code === '23514') throw new AppError('이메일 형식을 확인해 주세요.')
   if (error?.code === '42501') throw new AppError('팀장만 초대할 수 있어요.')
   if (error) throw toAppError(error)
+  return data.studio_invite_id
+}
+
+/**
+ * 초대 메일 보내기. 서버 함수(supabase/functions/send-invite-email)가 팀장인지 확인하고 Gmail로 보내요.
+ * 못 보내도 초대는 그대로 있어요. 보냈으면 true.
+ */
+export async function sendInviteEmail(inviteId: number): Promise<boolean> {
+  const { error } = await supabase.functions.invoke('send-invite-email', { body: { inviteId } })
+  if (error) console.warn('초대 메일을 보내지 못했어요', error)
+  return !error
 }
 
 /** 초대 지우기: 팀장은 취소, 받은 사람은 거절이에요. */

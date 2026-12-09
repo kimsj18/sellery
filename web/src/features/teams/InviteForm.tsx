@@ -24,9 +24,13 @@ export function InviteForm({ teamId }: { teamId: number }) {
     if (!EMAIL.test(value)) return setError('이메일 형식을 확인해 주세요.')
     if (value === profile?.email?.toLowerCase()) return setError('내 이메일이에요. 상대의 이메일을 적어 주세요.')
     try {
-      await invite.mutateAsync({ teamId, email: value })
+      const { mailed } = await invite.mutateAsync({ teamId, email: value })
       setEmail('')
-      setNotice(`${value}로 초대를 보냈어요. 메일은 가지 않으니 직접 알려 주세요.`)
+      setNotice(
+        mailed
+          ? `${value}로 초대 메일을 보냈어요.`
+          : `${value}로 초대했어요. 메일은 보내지 못했으니 직접 알려 주세요.`,
+      )
     } catch (err) {
       setError(toAppError(err).message)
     }
@@ -47,8 +51,8 @@ export function InviteForm({ teamId }: { teamId: number }) {
       <div>
         <h2 className="section-title">이메일로 초대</h2>
         <p className="muted" style={{ fontSize: 13 }}>
-          상대가 sellery에 가입한 이메일(카카오·구글 계정 이메일)을 적어요. 상대가 sellery에서 참가를 눌러야 팀원이
-          돼요.
+          상대의 카카오·구글 계정 이메일을 적으면 초대 메일이 가요. 상대가 그 계정으로 sellery에 로그인해서 참가를
+          눌러야 팀원이 돼요.
         </p>
       </div>
       <form onSubmit={send} style={{ display: 'flex', gap: 8 }}>

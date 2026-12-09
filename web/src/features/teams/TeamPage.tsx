@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { toAppError } from '../../api/errors'
 import type { TeamDetail, TeamMember } from '../../api/types'
 import { DeleteButton } from '../../components/DeleteButton'
 import { PageHeader } from '../../components/PageHeader'
 import { useAuth } from '../auth/useAuth'
 import { useDeleteTeam, useLeaveTeam, useRemoveMember, useTeam } from './hooks'
+import type { JoinedState } from './InviteAcceptPage'
 import { InviteForm } from './InviteForm'
 import { TeamForm } from './TeamForm'
 
@@ -34,6 +35,9 @@ function TeamLoader({ teamId }: { teamId: number }) {
 
 function TeamView({ team }: { team: TeamDetail }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  // 초대를 수락하고 왔으면 (앱의 [참가하기]나 메일의 [초대 수락하기])
+  const joined = (location.state as JoinedState | null)?.joined
   const { profile } = useAuth()
   const deleteTeam = useDeleteTeam()
   const leaveTeam = useLeaveTeam()
@@ -44,6 +48,11 @@ function TeamView({ team }: { team: TeamDetail }) {
   return (
     <div className="page">
       <PageHeader title={team.name} back="/teams" />
+      {joined && (
+        <p className="form-notice" role="status">
+          {joined === 'new' ? '팀에 들어왔어요.' : '이미 이 팀의 팀원이에요.'}
+        </p>
+      )}
 
       {editing ? (
         <TeamForm team={team} onSaved={() => setEditing(false)} onCancel={() => setEditing(false)} />

@@ -259,7 +259,7 @@ function SettlementForm({
             {(id) => (
               <input
                 id={id}
-                className="input num"
+                className="input"
                 type="date"
                 required
                 value={paidOn}

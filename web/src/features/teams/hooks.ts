@@ -6,6 +6,7 @@ import {
   deleteTeam,
   getTeam,
   inviteToTeam,
+  sendInviteEmail,
   listReceivedInvites,
   listTeamInvites,
   listTeams,
@@ -85,7 +86,11 @@ export function useRemoveMember() {
 export function useInviteToTeam() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ teamId, email }: { teamId: number; email: string }) => inviteToTeam(teamId, email),
+    // 초대를 저장한 뒤 메일을 보내요. 메일이 안 가도 초대는 남아요. { mailed }를 돌려줘요.
+    mutationFn: async ({ teamId, email }: { teamId: number; email: string }) => {
+      const inviteId = await inviteToTeam(teamId, email)
+      return { mailed: await sendInviteEmail(inviteId) }
+    },
     onSuccess: (_, { teamId }) => queryClient.invalidateQueries({ queryKey: queryKeys.teamInvites(teamId) }),
   })
 }

@@ -7,6 +7,7 @@ import { Icon } from '../../components/Icon'
 import { PageHeader } from '../../components/PageHeader'
 import { useAuth } from '../auth/useAuth'
 import { useAcceptInvite, useDeclineInvite, useReceivedInvites, useTeams } from './hooks'
+import type { JoinedState } from './InviteAcceptPage'
 import { TeamForm } from './TeamForm'
 
 /** 내 팀: 받은 초대 + 내 팀 목록 + 팀 만들기 */
@@ -35,7 +36,7 @@ export function TeamsPage() {
         <section className="form" aria-label="받은 초대">
           <h2 className="section-title">받은 초대 {invites.length}</h2>
           {invites.map((invite) => (
-            <InviteCard key={invite.inviteId} invite={invite} onAccepted={(teamId) => navigate(`/teams/${teamId}`)} />
+            <InviteCard key={invite.inviteId} invite={invite} onAccepted={(teamId) => navigate(`/teams/${teamId}`, { state: { joined: 'new' } satisfies JoinedState })} />
           ))}
         </section>
       )}
