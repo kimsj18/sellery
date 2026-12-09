@@ -1,16 +1,17 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toAppError } from '../../api/errors'
-import type { BookSummary, FairDetail, FairItemKind, Goods, MyFairItemsSave } from '../../api/types'
+import type { BookSummary, FairDetail, FairItemKind, FairItemsSave, Goods } from '../../api/types'
 import { PageHeader } from '../../components/PageHeader'
 import { Stepper } from '../../components/Stepper'
 import { num, numberOrNull } from '../../lib/format'
+import { useAuth } from '../auth/useAuth'
 import { useBooks } from '../books/hooks'
 import { useGoodsList } from '../goods/hooks'
 import { usedOf, type GiftPick, type PickRow } from './bring'
 import { BringGroup } from './BringGroup'
 import { GiftPicks } from './GiftPicks'
-import { useFair, useSaveMyFairItems } from './hooks'
+import { useFair, useSaveFairItems } from './hooks'
 import { ItemThumb } from './ItemThumb'
 import { groupInPlace } from './sellGroups'
 
@@ -21,23 +22,59 @@ import { groupInPlace } from './sellGroups'
  * 책·굿즈마다 "사면 증정"을 붙일 수 있어요: 1개 팔릴 때마다 같이 나가는 책·굿즈와 개수. 여러 개 붙여도 돼요.
  * 2026-12-08 사용자: "이거를 사면 굿즈증정이 있단말이야", "여러개일수도 있으니까 열어놔", "책/굿즈 둘다"
  * 같은 카테고리 굿즈(예: 엽서 4종)는 묶음으로 보여 줘요. 묶음을 체크하면 4종이 같이 체크돼요(BringGroup).
+ *
+ * 팀장은 ?owner=가입자ID로 팀원이 넣은 것도 고쳐요(수량·샘플북·판매가·사면 증정, 빼기). 새로 넣기는 주인만 해요.
+ * 2026-12-10 사용자: "팀장은 다 수정할수 있게"
  */
 export function BringPage() {
   const { fairId } = useParams()
-  return <BringLoader key={fairId} fairId={Number(fairId)} />
+  const [params] = useSearchParams()
+  const owner = Number(params.get('owner')) || null
+  return <BringLoader key={`${fairId}-${owner}`} fairId={Number(fairId)} ownerParam={owner} />
 }
 
-/** 페어, 내 책, 내 굿즈를 다 불러온 다음 고르기 화면을 보여 줘요. */
-function BringLoader({ fairId }: { fairId: number }) {
+/** 고치는 사람이 내가 아니라 팀원일 때 */
+interface OtherOwner {
+  userId: number
+  nickname: string
+}
+
+/** 페어, 내 책, 내 굿즈를 다 불러온 다음 고르기 화면을 보여 줘요. 팀원 것이면 페어에 넣은 것만 보여 줘요. */
+function BringLoader({ fairId, ownerParam }: { fairId: number; ownerParam: number | null }) {
+  const { profile } = useAuth()
   const fair = useFair(fairId)
   const books = useBooks()
   const goods = useGoodsList()
-  const error = fair.error ?? books.error ?? goods.error
+  const otherId = ownerParam !== null && profile && ownerParam !== profile.userId ? ownerParam : null
+  const back = `/fairs/${fairId}`
 
-  if (fair.data && books.data && goods.data) return <BringForm fair={fair.data} books={books.data} goods={goods.data} />
+  if (fair.data && profile && otherId !== null) {
+    const items = fair.data.items.filter((i) => i.ownerUserId === otherId)
+    const message = !fair.data.canManage
+      ? '팀원 책·굿즈는 팀장만 고칠 수 있어요.'
+      : items.length === 0
+        ? '이 팀원이 넣은 책·굿즈가 없어요.'
+        : null
+    if (!message) {
+      const owner = { userId: otherId, nickname: items[0].ownerNickname }
+      return <BringForm fair={fair.data} initialRows={ownerRows(fair.data, otherId)} owner={owner} />
+    }
+    return (
+      <div className="page">
+        <PageHeader title="팀원 책·굿즈 고치기" back={back} />
+        <p className="form-error" role="alert">
+          {message}
+        </p>
+      </div>
+    )
+  }
+
+  const error = fair.error ?? books.error ?? goods.error
+  if (fair.data && profile && books.data && goods.data)
+    return <BringForm fair={fair.data} initialRows={toRows(fair.data, books.data, goods.data)} owner={null} />
   return (
     <div className="page">
-      <PageHeader title="내 책·굿즈 가져오기" back={`/fairs/${fairId}`} />
+      <PageHeader title="내 책·굿즈 가져오기" back={back} />
       {error ? (
         <p className="form-error" role="alert">
           {toAppError(error).message}
@@ -51,8 +88,9 @@ function BringLoader({ fairId }: { fairId: number }) {
 
 const rowKey = (kind: FairItemKind, refId: number) => `${kind}-${refId}`
 
-function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow[] {
-  // 저장해 둔 사면 증정을 줄 key로 바꿔요 (내 것끼리만 있어요)
+/** 줄 만들기: 이 페어에 이미 넣은 것과 저장해 둔 사면 증정을 채워요. */
+function rowMaker(fair: FairDetail) {
+  // 저장해 둔 사면 증정을 줄 key로 바꿔요 (한 사람 것끼리만 있어요)
   const keyOf = (kind: FairItemKind, itemId: number) => {
     const item = fair.items.find((i) => i.kind === kind && i.itemId === itemId)
     return item ? rowKey(kind, item.refId) : null
@@ -90,19 +128,43 @@ function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow
       gifts: giftsOf(key),
     }
   }
+  return row
+}
+
+/** 내 것: 내 책·굿즈 전부 (넣은 것은 체크돼 있어요) */
+function toRows(fair: FairDetail, books: BookSummary[], goods: Goods[]): PickRow[] {
+  const row = rowMaker(fair)
   return [
     ...books.map((b) => row('book', b.bookId, b.title, b.coverUrl, b.price, b.stock)),
     ...goods.map((g) => row('goods', g.goodsId, g.name, g.photoUrl, g.price, null, g.category)),
   ]
 }
 
-function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummary[]; goods: Goods[] }) {
+/** 팀원 것: 그 팀원이 이 페어에 넣은 것만 (팀원 재고는 안 보여요) */
+function ownerRows(fair: FairDetail, ownerUserId: number): PickRow[] {
+  const row = rowMaker(fair)
+  return fair.items
+    .filter((i) => i.ownerUserId === ownerUserId)
+    .map((i) => row(i.kind, i.refId, i.name, i.photoUrl, i.unitPrice, null, i.category))
+}
+
+function BringForm({
+  fair,
+  initialRows,
+  owner,
+}: {
+  fair: FairDetail
+  initialRows: PickRow[]
+  /** 팀장이 팀원 것을 고치면 그 팀원, 내 것이면 null */
+  owner: OtherOwner | null
+}) {
   const navigate = useNavigate()
-  const save = useSaveMyFairItems()
-  const [rows, setRows] = useState(() => toRows(fair, books, goods))
+  const save = useSaveFairItems()
+  const [rows, setRows] = useState(initialRows)
   // 처음 사면 증정 (바뀌었을 때만 저장해요)
   const [initialGifts] = useState(() => JSON.stringify(giftList(rows)))
-  const [withSample, setWithSample] = useState(() => fair.items.some((i) => i.sample > 0))
+  // 이 사람 것 중 샘플북이 있으면 켜 둬요 (팀원 샘플북 때문에 켜지면 내 책마다 샘플북 1권이 저장돼요)
+  const [withSample, setWithSample] = useState(() => initialRows.some((r) => (r.existing?.sample ?? 0) > 0))
   const [error, setError] = useState<string | null>(null)
   const back = `/fairs/${fair.fairId}`
 
@@ -121,7 +183,7 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
     e.preventDefault()
     setError(null)
 
-    const input: MyFairItemsSave = { fairId: fair.fairId, upsert: [], remove: [], gifts: null }
+    const input: FairItemsSave = { fairId: fair.fairId, ownerUserId: owner?.userId ?? null, upsert: [], remove: [], gifts: null }
     for (const r of rows) {
       if (!r.checked) {
         if (r.existing) input.remove.push({ kind: r.kind, itemId: r.existing.itemId })
@@ -135,7 +197,8 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
       if (!Number.isInteger(sample) || sample < 0) return setError(`${r.name}: 샘플북은 0권 이상이에요.`)
       const changed =
         !r.existing || r.existing.brought !== r.brought || r.existing.sample !== sample || r.existing.unitPrice !== unitPrice
-      if (changed) input.upsert.push({ kind: r.kind, refId: r.refId, brought: r.brought, sample, unitPrice })
+      if (changed)
+        input.upsert.push({ kind: r.kind, refId: r.refId, itemId: r.existing?.itemId ?? null, brought: r.brought, sample, unitPrice })
     }
     const gifts = giftList(rows)
     if (JSON.stringify(gifts) !== initialGifts) input.gifts = gifts
@@ -153,15 +216,17 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
 
   return (
     <div className="page">
-      <PageHeader title="내 책·굿즈 가져오기" back={back} />
+      <PageHeader title={owner ? `${owner.nickname} 책·굿즈 고치기` : '내 책·굿즈 가져오기'} back={back} />
       <p className="muted" style={{ fontSize: 14 }}>
-        {fair.name}에 가져갈 것을 체크하고 수량과 판매가를 적어요. 판매가는 정가로 채워 뒀어요.
+        {owner
+          ? `팀장이라 ${owner.nickname}님이 ${fair.name}에 넣은 것을 고칠 수 있어요. 체크를 풀면 페어에서 빠져요. 새 책·굿즈는 ${owner.nickname}님이 직접 넣어요.`
+          : `${fair.name}에 가져갈 것을 체크하고 수량과 판매가를 적어요. 판매가는 정가로 채워 뒀어요.`}
       </p>
 
       <form className="form" onSubmit={onSubmit}>
         <section className="card form" style={{ gap: 0 }}>
           <div className="section-head" style={{ marginBottom: 4 }}>
-            <h2 className="section-title">내 책</h2>
+            <h2 className="section-title">{owner ? `${owner.nickname} 책` : '내 책'}</h2>
             {bookRows.length > 0 && (
               <label className="check-pill">
                 <input type="checkbox" checked={withSample} onChange={(e) => setWithSample(e.target.checked)} />
@@ -171,7 +236,13 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
           </div>
           {bookRows.length === 0 ? (
             <p className="muted" style={{ fontSize: 14 }}>
-              등록한 책이 없어요. <Link to="/books/new">책 등록하기</Link>
+              {owner ? (
+                '넣은 책이 없어요.'
+              ) : (
+                <>
+                  등록한 책이 없어요. <Link to="/books/new">책 등록하기</Link>
+                </>
+              )}
             </p>
           ) : (
             bookRows.map((r) => (
@@ -188,11 +259,17 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
 
         <section className="card form" style={{ gap: 0 }}>
           <h2 className="section-title" style={{ marginBottom: 4 }}>
-            내 굿즈
+            {owner ? `${owner.nickname} 굿즈` : '내 굿즈'}
           </h2>
           {goodsRows.length === 0 ? (
             <p className="muted" style={{ fontSize: 14 }}>
-              등록한 굿즈가 없어요. <Link to="/goods/new">굿즈 등록하기</Link>
+              {owner ? (
+                '넣은 굿즈가 없어요.'
+              ) : (
+                <>
+                  등록한 굿즈가 없어요. <Link to="/goods/new">굿즈 등록하기</Link>
+                </>
+              )}
             </p>
           ) : (
             groupInPlace(goodsRows, (r) => r.category).map((g) =>
@@ -244,7 +321,7 @@ function BringForm({ fair, books, goods }: { fair: FairDetail; books: BookSummar
 }
 
 /** 저장할 사면 증정 목록: 체크한 줄끼리만 */
-function giftList(rows: PickRow[]): NonNullable<MyFairItemsSave['gifts']> {
+function giftList(rows: PickRow[]): NonNullable<FairItemsSave['gifts']> {
   const byKey = new Map(rows.filter((r) => r.checked).map((r) => [r.key, r]))
   return rows
     .filter((r) => r.checked)

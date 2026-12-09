@@ -5,7 +5,7 @@ import type { TeamDetail, TeamMember } from '../../api/types'
 import { DeleteButton } from '../../components/DeleteButton'
 import { PageHeader } from '../../components/PageHeader'
 import { useAuth } from '../auth/useAuth'
-import { useDeleteTeam, useLeaveTeam, useRemoveMember, useTeam } from './hooks'
+import { useDeleteTeam, useLeaveTeam, useRemoveMember, useTeam, useTransferLeader } from './hooks'
 import type { JoinedState } from './InviteAcceptPage'
 import { InviteForm } from './InviteForm'
 import { TeamForm } from './TeamForm'
@@ -91,7 +91,7 @@ function TeamView({ team }: { team: TeamDetail }) {
               teamId={team.teamId}
               member={member}
               isMe={member.userId === profile?.userId}
-              canRemove={isOwner && member.role !== 'OWNER'}
+              canManage={isOwner && member.role !== 'OWNER'}
             />
           ))}
         </ul>
@@ -127,26 +127,34 @@ function TeamView({ team }: { team: TeamDetail }) {
   )
 }
 
-/** 팀원 한 줄. 팀장은 다른 팀원을 뺄 수 있어요(한 번 더 물어봐요). */
+/**
+ * 팀원 한 줄. 팀장은 다른 팀원에게 팀장을 넘기거나 팀원을 뺄 수 있어요(둘 다 한 번 더 물어봐요).
+ * 2026-12-10 사용자: "페어 팀장은 넘길수 있어야해". 팀장은 팀에 한 명이라 넘기면 나는 팀원이 돼요.
+ */
 function MemberRow({
   teamId,
   member,
   isMe,
-  canRemove,
+  canManage,
 }: {
   teamId: number
   member: TeamMember
   isMe: boolean
-  canRemove: boolean
+  /** 내가 팀장이고 이 줄은 다른 팀원 */
+  canManage: boolean
 }) {
   const removeMember = useRemoveMember()
-  const [confirming, setConfirming] = useState(false)
+  const transferLeader = useTransferLeader()
+  const [confirming, setConfirming] = useState<'remove' | 'transfer' | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const pending = removeMember.isPending || transferLeader.isPending
 
-  async function remove() {
+  async function run() {
     setError(null)
     try {
-      await removeMember.mutateAsync({ teamId, memberId: member.memberId })
+      if (confirming === 'remove') await removeMember.mutateAsync({ teamId, memberId: member.memberId })
+      else await transferLeader.mutateAsync({ teamId, userId: member.userId })
+      setConfirming(null)
     } catch (err) {
       setError(toAppError(err).message)
     }
@@ -166,25 +174,59 @@ function MemberRow({
           </span>
         )}
       </div>
-      {canRemove &&
-        (confirming ? (
-          <span style={{ display: 'flex', gap: 6 }}>
-            <button type="button" className="btn btn-outline" disabled={removeMember.isPending} onClick={() => setConfirming(false)}>
-              취소
-            </button>
-            <button type="button" className="btn btn-danger" disabled={removeMember.isPending} onClick={remove}>
-              {removeMember.isPending ? '빼는 중…' : '빼기'}
-            </button>
-          </span>
-        ) : (
-          <button type="button" className="btn btn-danger-ghost" onClick={() => setConfirming(true)}>
+      {canManage && !confirming && (
+        <span style={{ display: 'flex', gap: 6 }}>
+          <button type="button" className="btn btn-ghost" onClick={() => setConfirming('transfer')}>
+            팀장 넘기기
+          </button>
+          <button type="button" className="btn btn-danger-ghost" onClick={() => setConfirming('remove')}>
             빼기
           </button>
-        ))}
-      {error && (
-        <p className="form-error" role="alert" style={{ flexBasis: '100%' }}>
-          {error}
-        </p>
+        </span>
+      )}
+      {confirming && (
+        <div className="delete-confirm" style={{ flexBasis: '100%' }}>
+          <p>
+            {confirming === 'transfer' ? (
+              <>
+                <strong>{member.nickname}님에게 팀장을 넘길까요?</strong> 나는 팀원이 돼요. 팀원 초대·빼기, 팀 페어 수정·지우기,
+                팀원 책·굿즈 고치기는 새 팀장이 해요.
+              </>
+            ) : (
+              <>
+                <strong>{member.nickname}님을 팀에서 뺄까요?</strong> 다시 들어오려면 초대를 받아야 해요.
+              </>
+            )}
+          </p>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-outline"
+              style={{ flex: 1 }}
+              disabled={pending}
+              onClick={() => {
+                setConfirming(null)
+                setError(null)
+              }}
+            >
+              취소
+            </button>
+            {confirming === 'transfer' ? (
+              <button type="button" className="btn btn-primary" style={{ flex: 1 }} disabled={pending} onClick={run}>
+                {pending ? '넘기는 중…' : '넘기기'}
+              </button>
+            ) : (
+              <button type="button" className="btn btn-danger" style={{ flex: 1 }} disabled={pending} onClick={run}>
+                {pending ? '빼는 중…' : '빼기'}
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </li>
   )

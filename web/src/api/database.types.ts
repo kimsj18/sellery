@@ -905,6 +905,7 @@ export type Database = {
       accept_studio_invite: { Args: { p_invite_id: number }; Returns: number }
       app_user_id: { Args: Record<PropertyKey, never>; Returns: number }
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined }
+      can_manage_fair: { Args: { p_fair_id: number }; Returns: boolean }
       can_see_fair: { Args: { p_fair_id: number }; Returns: boolean }
       cancel_fair_sale: { Args: { p_fair_sale_id: number }; Returns: undefined }
       create_studio: { Args: { p_memo?: string; p_name: string }; Returns: number }
@@ -931,9 +932,10 @@ export type Database = {
       register_fair_sale: { Args: { p_fair_id: number; p_items: Json; p_payment_method?: string }; Returns: number }
       reorder_items: { Args: { p_ids: number[]; p_kind: string }; Returns: undefined }
       save_my_fair_gifts: {
-        Args: { p_fair_id: number; p_rules: Json }
+        Args: { p_fair_id: number; p_owner_user_id?: number; p_rules: Json }
         Returns: undefined
       }
+      transfer_studio_owner: { Args: { p_studio_id: number; p_user_id: number }; Returns: undefined }
     }
     Enums: {
       [_ in never]: never

@@ -7,10 +7,10 @@ import {
   listFairSales,
   listFairs,
   registerFairSale,
-  saveMyFairItems,
+  saveFairItems,
   updateFair,
 } from '../../api/fairs'
-import type { FairInput, MyFairItemsSave, NewFair, NewFairSale } from '../../api/types'
+import type { FairInput, FairItemsSave, NewFair, NewFairSale } from '../../api/types'
 import { queryKeys } from '../../lib/queryKeys'
 
 export function useFairs() {
@@ -61,10 +61,10 @@ export function useDeleteFair() {
   })
 }
 
-export function useSaveMyFairItems() {
+export function useSaveFairItems() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: MyFairItemsSave) => saveMyFairItems(input),
+    mutationFn: (input: FairItemsSave) => saveFairItems(input),
     onSuccess: (_, { fairId }) =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.fair(fairId) }),

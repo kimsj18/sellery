@@ -86,6 +86,17 @@ export async function removeMember(memberId: number): Promise<void> {
   if (deleted.length === 0) throw new AppError('뺄 수 없는 팀원이에요.')
 }
 
+/**
+ * 팀장 넘기기 (팀장만, 이 팀의 팀원에게만). 그 팀원이 팀장이 되고 나는 팀원이 돼요.
+ * 팀장은 팀 페어 정보 수정·지우기와 팀원 책·굿즈 고치기도 해요. DB가 두 사람 역할을 한 번에 바꿔요.
+ */
+export async function transferTeamLeader(teamId: number, userId: number): Promise<void> {
+  const { error } = await supabase.rpc('transfer_studio_owner', { p_studio_id: teamId, p_user_id: userId })
+  if (error?.code === '42501') throw new AppError('팀장만 팀장을 넘길 수 있어요. 이미 넘겼는지 확인해 주세요.')
+  if (error?.code === 'P0002') throw new AppError('이 팀의 팀원에게만 넘길 수 있어요. 팀에서 나갔는지 확인해 주세요.')
+  if (error) throw toAppError(error)
+}
+
 // ---------- 초대 ----------
 
 /** 팀장이 보낸 초대 (기다리는 중). 팀장이 아니면 빈 목록이에요. */

@@ -321,6 +321,11 @@ export interface FairGiftRule {
 
 export interface FairDetail extends Fair {
   memo: string | null
+  /**
+   * 내가 이 페어의 팀장인지 (팀 페어는 그 팀의 팀장, 혼자 페어는 만든 사람).
+   * 팀장만 페어 정보를 고치고 지우고, 팀원이 넣은 책·굿즈도 고쳐요. (DB가 막아요)
+   */
+  canManage: boolean
   items: FairItem[]
   /** 사면 증정 설정 */
   giftRules: FairGiftRule[]
@@ -341,14 +346,16 @@ export interface NewFair extends FairInput {
   teamId: number | null
 }
 
-/** 내 책·굿즈 고르기 화면에서 저장할 것 */
-export interface MyFairItemsSave {
+/** 책·굿즈 고르기 화면에서 저장할 것 (내 것, 또는 팀장이 고치는 팀원 것) */
+export interface FairItemsSave {
   fairId: number
-  /** 넣거나 고칠 것 (페어에 이미 있으면 수량·판매가만 고쳐요) */
-  upsert: { kind: FairItemKind; refId: number; brought: number; sample: number; unitPrice: number }[]
+  /** 팀장이 팀원 것을 고칠 때 그 팀원(가입자 ID). 내 것이면 null */
+  ownerUserId: number | null
+  /** 넣거나 고칠 것. 페어에 이미 있으면 itemId(fair_book_id / fair_goods_id)가 있고 수량·샘플북·판매가만 고쳐요 */
+  upsert: { kind: FairItemKind; refId: number; itemId: number | null; brought: number; sample: number; unitPrice: number }[]
   /** 뺄 것 (fair_book_id / fair_goods_id) */
   remove: { kind: FairItemKind; itemId: number }[]
-  /** 내 사면 증정 설정 전체 (book_id / goods_id로). 안 바꿨으면 null */
+  /** 그 사람의 사면 증정 설정 전체 (book_id / goods_id로). 안 바꿨으면 null */
   gifts: { kind: FairItemKind; refId: number; giftKind: FairItemKind; giftRefId: number; quantity: number }[] | null
 }
 

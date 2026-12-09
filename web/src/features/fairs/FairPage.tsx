@@ -11,7 +11,11 @@ import { FairForm } from './FairForm'
 import { useDeleteFair, useFair } from './hooks'
 import { ItemThumb } from './ItemThumb'
 
-/** 페어 화면(/fairs/:fairId): 페어 정보, 판매 합계, 사람별로 가져가는 책·굿즈 */
+/**
+ * 페어 화면(/fairs/:fairId): 페어 정보, 판매 합계, 사람별로 가져가는 책·굿즈
+ * 2026-12-10 사용자: "팀장은 다 수정할수 있게", 페어 수정·지우기도 팀장만.
+ * 팀장(혼자 페어는 만든 사람)만 페어 정보를 고치고 지우고, 팀원 카드의 [수정]으로 팀원 것도 고쳐요.
+ */
 export function FairPage() {
   const { fairId } = useParams()
   return <FairLoader key={fairId} fairId={Number(fairId)} />
@@ -37,6 +41,8 @@ function FairLoader({ fairId }: { fairId: number }) {
 /** 한 사람이 가져가는 책·굿즈 */
 interface OwnerGroup {
   key: string
+  /** 볼 수 없는 팀원(팀을 나간 사람)이면 null */
+  ownerUserId: number | null
   nickname: string
   isMe: boolean
   items: FairItem[]
@@ -49,6 +55,7 @@ function groupByOwner(items: FairItem[], myUserId: number | undefined): OwnerGro
     const key = item.ownerUserId === null ? 'unknown' : String(item.ownerUserId)
     const group = groups.get(key) ?? {
       key,
+      ownerUserId: item.ownerUserId,
       nickname: item.ownerUserId === null ? '볼 수 없는 팀원' : item.ownerNickname,
       isMe: item.ownerUserId !== null && item.ownerUserId === myUserId,
       items: [],
@@ -109,9 +116,11 @@ function FairView({ fair }: { fair: FairDetail }) {
                   : '결제 방법을 안 정했어요'}
               </span>
             </div>
-            <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>
-              수정
-            </button>
+            {fair.canManage && (
+              <button type="button" className="btn btn-ghost" onClick={() => setEditing(true)}>
+                수정
+              </button>
+            )}
           </div>
           <div className="stats">
             <div>
@@ -167,18 +176,24 @@ function FairView({ fair }: { fair: FairDetail }) {
         ))}
       </section>
 
-      <DeleteButton
-        label="이 페어 지우기"
-        warning={
-          fair.teamName
-            ? '팀원 모두가 넣은 책·굿즈와 판매 기록도 같이 지워져요.'
-            : '가져가는 책·굿즈와 판매 기록도 같이 지워져요.'
-        }
-        onDelete={async () => {
-          await deleteFair.mutateAsync(fair.fairId)
-          navigate('/fairs', { replace: true })
-        }}
-      />
+      {fair.canManage ? (
+        <DeleteButton
+          label="이 페어 지우기"
+          warning={
+            fair.teamName
+              ? '팀원 모두가 넣은 책·굿즈와 판매 기록도 같이 지워져요.'
+              : '가져가는 책·굿즈와 판매 기록도 같이 지워져요.'
+          }
+          onDelete={async () => {
+            await deleteFair.mutateAsync(fair.fairId)
+            navigate('/fairs', { replace: true })
+          }}
+        />
+      ) : (
+        <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>
+          페어 정보 수정·지우기와 팀원 책·굿즈 고치기는 팀장이 해요.
+        </p>
+      )}
     </div>
   )
 }
@@ -206,10 +221,18 @@ function OwnerCard({ group, fair }: { group: OwnerGroup; fair: FairDetail }) {
         </span>
         <span>판매액 {won(total.amount)}</span>
       </div>
-      <h3 style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 700, marginBottom: 4 }}>
-        {group.nickname}
-        {group.isMe && <span className="badge badge-soft">나</span>}
-      </h3>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 4 }}>
+        <h3 style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 16, fontWeight: 700 }}>
+          {group.nickname}
+          {group.isMe && <span className="badge badge-soft">나</span>}
+        </h3>
+        {/* 팀장은 팀원 것도 고쳐요. 내 것은 위의 [내 것 수정]으로 */}
+        {fair.canManage && !group.isMe && group.ownerUserId !== null && (
+          <Link to={`/fairs/${fair.fairId}/bring?owner=${group.ownerUserId}`} className="btn btn-ghost">
+            수정
+          </Link>
+        )}
+      </div>
       <ul className="plain-list">
         {group.items.map((item) => (
           <li key={`${item.kind}-${item.itemId}`} className="list-row">

@@ -11,6 +11,7 @@ import {
   listTeamInvites,
   listTeams,
   removeMember,
+  transferTeamLeader,
   updateTeam,
 } from '../../api/teams'
 import type { TeamInput } from '../../api/types'
@@ -79,6 +80,22 @@ export function useRemoveMember() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.team(teamId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.teams }),
+      ]),
+  })
+}
+
+/** 팀장 넘기기. 팀 페어마다 팀장이 할 수 있는 것도 바뀌어서 페어도 다시 불러와요. */
+export function useTransferLeader() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ teamId, userId }: { teamId: number; userId: number }) => transferTeamLeader(teamId, userId),
+    onSuccess: (_, { teamId }) =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.team(teamId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.teams }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.fairEach }),
+        // 넘긴 뒤에는 보낸 초대를 볼 수 없어요
+        queryClient.removeQueries({ queryKey: queryKeys.teamInvites(teamId) }),
       ]),
   })
 }

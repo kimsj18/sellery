@@ -7,16 +7,17 @@ import type {
   FairGiftRule,
   FairInput,
   FairItem,
+  FairItemsSave,
   FairSale,
   FairSaleLine,
-  MyFairItemsSave,
   NewFair,
   NewFairSale,
   PaymentMethod,
 } from './types'
 
 // 페어: 혼자 나가면 fairs.user_id, 팀으로 나가면 fairs.studio_id를 채워요.
-// 팀 페어는 팀원 모두가 보고 고쳐요. 품목(fair_books, fair_goods)은 팀원 것만 넣을 수 있어요. (DB가 막아요)
+// 팀 페어는 팀원 모두가 보고 판매를 등록해요. 페어 정보 수정·지우기와 팀원 것 고치기는 팀장만 해요.
+// 품목(fair_books, fair_goods)은 주인만 넣고, 주인과 팀장이 고치고 빼요. (DB가 막아요)
 
 const LIST_COLUMNS =
   'fair_id, name, start_on, end_on, place, payment_methods, studio_id, studios(name), fair_books(count), fair_goods(count)'
@@ -65,17 +66,21 @@ export async function listFairs(): Promise<Fair[]> {
 export async function getFair(fairId: number): Promise<FairDetail> {
   if (!Number.isInteger(fairId)) throw new AppError('페어를 찾을 수 없어요.')
 
-  const { data: row, error } = await supabase
-    .from('fairs')
-    .select(
-      `${LIST_COLUMNS}, memo,
-       books:fair_books(fair_book_id, book_id, brought_quantity, sold_quantity, gift_quantity, sample_quantity, unit_price, books(title, cover_path, user_id, users(nickname))),
-       goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, unit_price, goods(name, photo_path, category, user_id, users(nickname))),
-       sales:fair_sales(count),
-       gift_rules:fair_gift_rules(fair_gift_rule_id, fair_book_id, fair_goods_id, gift_fair_book_id, gift_fair_goods_id, quantity)`,
-    )
-    .eq('fair_id', fairId)
-    .maybeSingle()
+  const [{ data: row, error }, canManage] = await Promise.all([
+    supabase
+      .from('fairs')
+      .select(
+        `${LIST_COLUMNS}, memo,
+         books:fair_books(fair_book_id, book_id, brought_quantity, sold_quantity, gift_quantity, sample_quantity, unit_price, books(title, cover_path, user_id, users(nickname))),
+         goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, unit_price, goods(name, photo_path, category, user_id, users(nickname))),
+         sales:fair_sales(count),
+         gift_rules:fair_gift_rules(fair_gift_rule_id, fair_book_id, fair_goods_id, gift_fair_book_id, gift_fair_goods_id, quantity)`,
+      )
+      .eq('fair_id', fairId)
+      .maybeSingle(),
+    // 팀장인지는 DB가 막을 때 쓰는 함수로 그대로 물어봐요
+    supabase.rpc('can_manage_fair', { p_fair_id: fairId }),
+  ])
   if (error) throw toAppError(error)
   if (!row) throw new AppError('페어를 찾을 수 없어요. 팀에서 나왔거나 페어가 지워졌을 수 있어요.')
 
@@ -121,7 +126,14 @@ export async function getFair(fairId: number): Promise<FairDetail> {
     quantity: r.quantity,
   }))
 
-  return { ...toFair(row), memo: row.memo, items, giftRules, saleCount: row.sales[0]?.count ?? 0 }
+  return {
+    ...toFair(row),
+    memo: row.memo,
+    canManage: canManage.data === true,
+    items,
+    giftRules,
+    saleCount: row.sales[0]?.count ?? 0,
+  }
 }
 
 /** 페어 만들기. 새 페어 ID를 돌려줘요. */
@@ -149,7 +161,7 @@ export async function createFair(input: NewFair): Promise<number> {
   return row.fair_id
 }
 
-/** 페어 이름·날짜·장소·결제 방법 고치기. 누구랑 나가는지는 바꾸지 않아요. */
+/** 페어 이름·날짜·장소·결제 방법 고치기 (팀장만). 누구랑 나가는지는 바꾸지 않아요. */
 export async function updateFair(fairId: number, input: FairInput): Promise<void> {
   const updated = check(
     await supabase
@@ -164,21 +176,24 @@ export async function updateFair(fairId: number, input: FairInput): Promise<void
       .eq('fair_id', fairId)
       .select('fair_id'),
   )
-  if (updated.length === 0) throw new AppError('이 페어를 수정할 권한이 없어요.')
+  if (updated.length === 0) throw new AppError('페어 정보는 팀장만 수정할 수 있어요.')
 }
 
-/** 페어 지우기. 가져간 책·굿즈와 판매 기록도 DB가 같이 지워요. */
+/** 페어 지우기 (팀장만). 가져간 책·굿즈와 판매 기록도 DB가 같이 지워요. */
 export async function deleteFair(fairId: number): Promise<void> {
   const deleted = check(await supabase.from('fairs').delete().eq('fair_id', fairId).select('fair_id'))
-  if (deleted.length === 0) throw new AppError('이 페어를 지울 권한이 없어요.')
+  if (deleted.length === 0) throw new AppError('페어는 팀장만 지울 수 있어요.')
 }
 
 /**
- * 내 책·굿즈 고르기 저장.
- * 넣을 것은 upsert(이미 있으면 가져갈 수량·샘플북·판매가만 고쳐요, 판 수량은 그대로), 뺄 것은 지워요.
+ * 책·굿즈 고르기 저장 (내 것, 또는 팀장이 고치는 팀원 것).
+ * 이미 넣은 것은 id로 가져갈 수량·샘플북·판매가만 고쳐요(판 수량은 그대로). 새로 넣는 것은 내 것만 돼요.
+ * 뺄 것은 지워요. 주인이나 팀장이 아니면 DB가 막아요.
  */
-export async function saveMyFairItems({ fairId, upsert, remove, gifts }: MyFairItemsSave): Promise<void> {
-  const bookRows = upsert
+export async function saveFairItems({ fairId, ownerUserId, upsert, remove, gifts }: FairItemsSave): Promise<void> {
+  const changed = upsert.filter((i) => i.itemId !== null)
+  const added = upsert.filter((i) => i.itemId === null)
+  const bookRows = added
     .filter((i) => i.kind === 'book')
     .map((i) => ({
       fair_id: fairId,
@@ -187,27 +202,54 @@ export async function saveMyFairItems({ fairId, upsert, remove, gifts }: MyFairI
       sample_quantity: i.sample,
       unit_price: i.unitPrice,
     }))
-  const goodsRows = upsert
+  const goodsRows = added
     .filter((i) => i.kind === 'goods')
     .map((i) => ({ fair_id: fairId, goods_id: i.refId, brought_quantity: i.brought, unit_price: i.unitPrice }))
   const removeBookIds = remove.filter((i) => i.kind === 'book').map((i) => i.itemId)
   const removeGoodsIds = remove.filter((i) => i.kind === 'goods').map((i) => i.itemId)
 
   const results = await Promise.all([
-    bookRows.length ? supabase.from('fair_books').upsert(bookRows, { onConflict: 'fair_id,book_id' }) : null,
-    goodsRows.length ? supabase.from('fair_goods').upsert(goodsRows, { onConflict: 'fair_id,goods_id' }) : null,
-    removeBookIds.length ? supabase.from('fair_books').delete().in('fair_book_id', removeBookIds) : null,
-    removeGoodsIds.length ? supabase.from('fair_goods').delete().in('fair_goods_id', removeGoodsIds) : null,
+    // 다른 창에서 먼저 넣었어도 겹치지 않게 upsert
+    bookRows.length ? supabase.from('fair_books').upsert(bookRows, { onConflict: 'fair_id,book_id' }).select('fair_book_id') : null,
+    goodsRows.length
+      ? supabase.from('fair_goods').upsert(goodsRows, { onConflict: 'fair_id,goods_id' }).select('fair_goods_id')
+      : null,
+    ...changed.map((i) =>
+      i.kind === 'book'
+        ? supabase
+            .from('fair_books')
+            .update({ brought_quantity: i.brought, sample_quantity: i.sample, unit_price: i.unitPrice })
+            .eq('fair_book_id', i.itemId as number)
+            .select('fair_book_id')
+        : supabase
+            .from('fair_goods')
+            .update({ brought_quantity: i.brought, unit_price: i.unitPrice })
+            .eq('fair_goods_id', i.itemId as number)
+            .select('fair_goods_id'),
+    ),
+    removeBookIds.length ? supabase.from('fair_books').delete().in('fair_book_id', removeBookIds).select('fair_book_id') : null,
+    removeGoodsIds.length
+      ? supabase.from('fair_goods').delete().in('fair_goods_id', removeGoodsIds).select('fair_goods_id')
+      : null,
   ])
 
   for (const res of results) {
-    if (!res?.error) continue
-    // 팀에 없는 사람의 책·굿즈를 넣으려 하면 DB가 막아요.
-    if (res.error.code === '42501') throw new AppError('이 페어에 넣을 수 없는 책·굿즈가 있어요. 팀에서 나왔는지 확인해 주세요.')
-    throw toAppError(res.error)
+    if (!res) continue
+    if (res.error) {
+      // 팀에 없는 사람의 책·굿즈를 넣거나, 팀장이 아닌데 남의 것을 고치면 DB가 막아요.
+      if (res.error.code === '42501')
+        throw new AppError(
+          ownerUserId === null
+            ? '이 페어에 넣을 수 없는 책·굿즈가 있어요. 팀에서 나왔는지 확인해 주세요.'
+            : '팀원 책·굿즈는 팀장만 고칠 수 있어요. 팀장이 바뀌었는지 확인해 주세요.',
+        )
+      throw toAppError(res.error)
+    }
+    // 볼 수 없거나 권한이 없으면 에러 없이 0줄이 돼요.
+    if (res.data.length === 0) throw new AppError('고칠 수 없는 책·굿즈가 있어요. 새로고침해서 다시 확인해 주세요.')
   }
 
-  // 사면 증정: 책·굿즈를 넣은 다음에 저장해요(새로 넣은 것도 붙일 수 있게). 내 설정만 통째로 바꿔요.
+  // 사면 증정: 책·굿즈를 넣은 다음에 저장해요(새로 넣은 것도 붙일 수 있게). 그 사람 설정만 통째로 바꿔요.
   if (gifts) {
     const { error } = await supabase.rpc('save_my_fair_gifts', {
       p_fair_id: fairId,
@@ -218,7 +260,10 @@ export async function saveMyFairItems({ fairId, upsert, remove, gifts }: MyFairI
         gift_ref_id: g.giftRefId,
         quantity: g.quantity,
       })),
+      ...(ownerUserId !== null ? { p_owner_user_id: ownerUserId } : {}),
     })
+    if (error?.code === '42501' && ownerUserId !== null)
+      throw new AppError('팀원 사면 증정은 팀장만 고칠 수 있어요. 팀장이 바뀌었는지 확인해 주세요.')
     if (error) throw toAppError(error)
   }
 }
