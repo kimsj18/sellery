@@ -25,7 +25,8 @@ export default defineConfig(({ mode }) => {
       VitePWA({
         // 새 버전은 자동으로 바꾸지 않고 "새 버전이 있어요" 안내만 띄워요.
         registerType: 'prompt',
-        includeAssets: ['logo.svg', 'favicon.ico', 'apple-touch-icon-180x180.png'],
+        // 아이콘은 npm run icons로 로고 그림에서 만들어요 (scripts/icons.mjs)
+        includeAssets: ['favicon.ico', 'apple-touch-icon-180x180.png'],
         manifest: {
           name: 'sellery',
           short_name: 'sellery',
