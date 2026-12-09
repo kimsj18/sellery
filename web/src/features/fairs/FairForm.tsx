@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { toAppError } from '../../api/errors'
 import type { Fair, PaymentMethod } from '../../api/types'
+import { DateRangeCalendar } from '../../components/DateRangeCalendar'
 import { Field } from '../../components/Field'
 import { PageHeader } from '../../components/PageHeader'
-import { PAYMENT_LABEL, textOrNull, today } from '../../lib/format'
+import { PAYMENT_LABEL, textOrNull } from '../../lib/format'
 import { useTeams } from '../teams/hooks'
 import { useCreateFair, useUpdateFair } from './hooks'
 
@@ -38,8 +39,10 @@ export function FairForm({
   const createFair = useCreateFair()
   const updateFair = useUpdateFair()
   const [name, setName] = useState(fair?.name ?? '')
-  const [startOn, setStartOn] = useState(fair?.startOn ?? today())
-  const [endOn, setEndOn] = useState(fair?.endOn ?? '')
+  const datesLabelId = useId()
+  // 새 페어는 비워 두고 달력에서 시작·끝을 차례로 눌러요. 고칠 땐 하루짜리도 끝(= 시작)까지 골라 둔 상태예요.
+  const [startOn, setStartOn] = useState(fair?.startOn ?? '')
+  const [endOn, setEndOn] = useState(fair ? (fair.endOn ?? fair.startOn) : '')
   const [place, setPlace] = useState(fair?.place ?? '')
   const [owner, setOwner] = useState(SOLO)
   // 새 페어는 현금을 골라 둬요. 판매 등록할 때 이 중에서 골라요.
@@ -51,13 +54,13 @@ export function FairForm({
     e.preventDefault()
     setError(null)
     if (!name.trim()) return setError('페어 이름을 적어 주세요.')
-    if (!startOn) return setError('시작하는 날을 골라 주세요.')
-    if (endOn && endOn < startOn) return setError('끝나는 날이 시작하는 날보다 앞이에요.')
+    if (!startOn) return setError('페어 날짜를 골라 주세요.')
+    if (!endOn) return setError('끝나는 날을 골라 주세요. 하루짜리면 같은 날을 한 번 더 눌러요.')
 
     const input = {
       name: name.trim(),
       startOn,
-      endOn: endOn && endOn !== startOn ? endOn : null,
+      endOn: endOn !== startOn ? endOn : null,
       place: textOrNull(place),
       // 늘 같은 순서로 저장해요
       paymentMethods: PAYMENT_METHODS.filter((m) => payments.includes(m)),
@@ -90,13 +93,22 @@ export function FairForm({
           />
         )}
       </Field>
-      <div className="grid-2">
-        <Field label="시작하는 날" required>
-          {(id) => <input id={id} className="input" type="date" required value={startOn} onChange={(e) => setStartOn(e.target.value)} />}
-        </Field>
-        <Field label="끝나는 날" hint="하루짜리면 비워 둬요">
-          {(id) => <input id={id} className="input" type="date" min={startOn} value={endOn} onChange={(e) => setEndOn(e.target.value)} />}
-        </Field>
+      <div className="field">
+        <span id={datesLabelId} className="label">
+          페어 날짜
+          <span className="required" aria-hidden="true">
+            *
+          </span>
+        </span>
+        <DateRangeCalendar
+          labelledBy={datesLabelId}
+          start={startOn}
+          end={endOn}
+          onChange={(start, end) => {
+            setStartOn(start)
+            setEndOn(end)
+          }}
+        />
       </div>
       <Field label="장소">
         {(id) => <input id={id} className="input" maxLength={200} value={place} onChange={(e) => setPlace(e.target.value)} />}

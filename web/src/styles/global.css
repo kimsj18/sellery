@@ -1938,6 +1938,140 @@ textarea.memo-input {
   font-size: 14px;
 }
 
+/* 기간 달력: 첫 번째 누른 날 = 시작, 두 번째 = 끝 (components/DateRangeCalendar.tsx) */
+.cal {
+  width: 100%;
+  max-width: 380px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--field);
+  padding: 8px 4px 12px;
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.cal-month {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cal-nav {
+  width: var(--tap);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.cal-nav:hover {
+  background: var(--leaf-soft);
+  color: var(--ink);
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 4px;
+}
+
+.cal-weekdays {
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+  padding: 2px 0 6px;
+}
+
+.cal-weekdays span:first-child {
+  color: var(--warn);
+}
+
+.cal-cell {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+/* 시작과 끝 사이를 잇는 띠 */
+.cal-cell.in-range::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--leaf) 30%, transparent);
+}
+
+.cal-cell.range-start::before {
+  left: 50%;
+}
+
+.cal-cell.range-end::before {
+  right: 50%;
+}
+
+.cal-day {
+  position: relative;
+  width: min(var(--tap), 100%);
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-family: var(--f-num);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.cal-day:hover {
+  background: color-mix(in srgb, var(--leaf) 20%, transparent);
+}
+
+.cal-cell:nth-child(7n + 1) .cal-day:not(.is-edge) {
+  color: var(--warn);
+}
+
+.cal-day.is-edge {
+  background: var(--brand);
+  color: var(--on-brand);
+  font-weight: 600;
+}
+
+/* 오늘: 숫자 아래 작은 점 */
+.cal-day.is-today::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 5px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+
+.cal-day.is-edge.is-today::after {
+  background: var(--on-brand);
+}
+
+.cal-summary {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  margin-top: 10px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.cal-summary strong {
+  font-weight: 600;
+}
+
 /* 입고/반품, 위탁/현매 */
 .segmented {
   display: grid;
