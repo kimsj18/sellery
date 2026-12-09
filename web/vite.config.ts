@@ -3,6 +3,13 @@ import { defineConfig, loadEnv } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import pkg from './package.json' with { type: 'json' }
 
+/**
+ * 아이콘 주소 뒤에 붙이는 버전(?v=). 아이콘을 바꾸면 올려요(index.html의 ?v=도 같이).
+ * 주소가 같으면 폰 홈 화면·브라우저·서비스 워커가 예전 아이콘을 계속 써요.
+ * 2: 2026-12-10 새 sellery 로고
+ */
+const ICON_VERSION = 2
+
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   // Supabase 주소·공개 키는 SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY 두 이름만 골라서 화면 코드에 넣어요.
@@ -38,10 +45,15 @@ export default defineConfig(({ mode }) => {
           background_color: '#E8EFDA',
           theme_color: '#E8EFDA',
           icons: [
-            { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
-            { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
-            { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },
-            { src: 'maskable-icon-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+            { src: `pwa-64x64.png?v=${ICON_VERSION}`, sizes: '64x64', type: 'image/png' },
+            { src: `pwa-192x192.png?v=${ICON_VERSION}`, sizes: '192x192', type: 'image/png' },
+            { src: `pwa-512x512.png?v=${ICON_VERSION}`, sizes: '512x512', type: 'image/png' },
+            {
+              src: `maskable-icon-512x512.png?v=${ICON_VERSION}`,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
+            },
           ],
         },
         workbox: {

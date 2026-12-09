@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { router } from './app/router'
+import { KakaoInAppNotice } from './components/KakaoInAppNotice'
 import { OfflineBanner } from './components/OfflineBanner'
 import { UpdateToast } from './components/UpdateToast'
 import { AuthProvider } from './features/auth/AuthProvider'
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
         <OfflineBanner />
         <RouterProvider router={router} />
         <UpdateToast />
+        <KakaoInAppNotice />
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

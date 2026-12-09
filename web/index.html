@@ -15,8 +15,20 @@
         }
       } catch (e) {}
     </script>
-    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+    <script>
+      // 카톡으로 받은 링크는 카톡 안 브라우저에서 열려요. 거기서는 앱 설치와 구글 로그인이 안 돼서
+      // 같은 주소를 폰 기본 브라우저(사파리·크롬)로 다시 열어요. 안 열렸을 때 안내는 components/KakaoInAppNotice.tsx
+      // 2026-12-10 사용자: "보통 링크를 카톡으로 전달해줄텐데 그럼 카톡에서 열잖아 그럼 안되니까"
+      // 로그인에서 돌아오는 주소(code=, access_token=)는 넘기지 않아요. 다른 브라우저에서는 로그인을 마칠 수 없어요.
+      try {
+        if (/KAKAOTALK/i.test(navigator.userAgent) && !/[?&#](code|access_token|error)=/.test(location.href)) {
+          location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href)
+        }
+      } catch (e) {}
+    </script>
+    <!-- 아이콘을 바꾸면 ?v= 숫자를 올려요(vite.config.ts의 ICON_VERSION도). 주소가 같으면 폰·브라우저가 예전 아이콘을 계속 써요. -->
+    <link rel="icon" href="/favicon.ico?v=2" sizes="16x16 32x32 48x48" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png?v=2" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="sellery" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
