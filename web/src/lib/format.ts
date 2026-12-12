@@ -22,6 +22,13 @@ export function dateLabel(iso: string): string {
   return `${m}월 ${d}일 (${day})`
 }
 
+/** "2026-12-12" → "12.12 (토)" (날짜 칩처럼 좁은 곳) */
+export function monthDayLabel(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number)
+  const day = ['일', '월', '화', '수', '목', '금', '토'][new Date(y, m - 1, d).getDay()]
+  return `${m}.${d} (${day})`
+}
+
 /** 카드 윗줄용 기간: "2026.12.06" 또는 "2026.12.06 – 12.07" (해가 바뀌면 끝도 연도까지) */
 export function periodDots(start: string, end: string | null): string {
   if (!end || end === start) return dateDot(start)

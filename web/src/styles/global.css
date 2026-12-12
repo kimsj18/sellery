@@ -1479,6 +1479,31 @@ textarea {
   font-weight: 600;
 }
 
+/* 판매 기록 위 정리 (누구 것 · 뭐가): 이름 · 개수 · 판매액 */
+.summary-row {
+  align-items: baseline;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.summary-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.summary-count {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.summary-amount {
+  min-width: 76px;
+  text-align: right;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* 판매 기록 */
 /* .plain-list(padding 0)보다 앞서게 */
 .plain-list.sale-list {
