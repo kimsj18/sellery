@@ -254,6 +254,7 @@ export type Database = {
           fair_id: number
           gift_quantity: number
           goods_id: number
+          sample_quantity: number
           sold_quantity: number
           unit_price: number
         }
@@ -263,6 +264,7 @@ export type Database = {
           fair_id: number
           gift_quantity?: number
           goods_id: number
+          sample_quantity?: number
           sold_quantity?: number
           unit_price: number
         }
@@ -272,6 +274,7 @@ export type Database = {
           fair_id?: number
           gift_quantity?: number
           goods_id?: number
+          sample_quantity?: number
           sold_quantity?: number
           unit_price?: number
         }
@@ -858,6 +861,7 @@ export type Database = {
       v_goods_stock: {
         Row: {
           fair_gift: number | null
+          fair_sample: number | null
           fair_sold: number | null
           goods_id: number | null
           made: number | null

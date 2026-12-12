@@ -69,8 +69,9 @@ export function useSaveFairItems() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.fair(fairId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.fairs }),
-        // 샘플북은 내 재고에서 빠져요.
+        // 샘플(책은 샘플북)은 내 재고에서 빠져요.
         queryClient.invalidateQueries({ queryKey: queryKeys.books }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.goods }),
       ]),
   })
 }

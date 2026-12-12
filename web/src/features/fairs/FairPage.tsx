@@ -243,7 +243,7 @@ function OwnerCard({ group, fair }: { group: OwnerGroup; fair: FairDetail }) {
               </span>
               <span className="muted num" style={{ fontSize: 13 }}>
                 {won(item.unitPrice)}
-                {item.sample > 0 && ` · 샘플북 ${num(item.sample)}권`}
+                {item.sample > 0 && (item.kind === 'book' ? ` · 샘플북 ${num(item.sample)}권` : ` · 샘플 ${num(item.sample)}개`)}
               </span>
               {giftText(fair, item) && (
                 <span className="muted" style={{ fontSize: 12 }}>

@@ -293,12 +293,12 @@ export interface FairItem {
   /** 주인(가입자 ID). 팀을 나간 사람의 책처럼 볼 수 없으면 null */
   ownerUserId: number | null
   ownerNickname: string
-  /** 팔려고 가져간 수량 (샘플북은 빼고). 남은 수 = brought − sold − gift */
+  /** 팔려고 가져간 수량 (샘플은 빼고). 남은 수 = brought − sold − gift */
   brought: number
   sold: number
   /** 증정(0원으로 나눠 준) 수량 */
   gift: number
-  /** 팔지 않는 샘플북 권수 (책만, 굿즈는 0). 내 재고에서 빠져요 */
+  /** 팔지 않는 샘플 수 (책은 샘플북 권수, 굿즈는 전시용 개수). 내 재고에서 빠져요 */
   sample: number
   unitPrice: number
 }
@@ -351,7 +351,7 @@ export interface FairItemsSave {
   fairId: number
   /** 팀장이 팀원 것을 고칠 때 그 팀원(가입자 ID). 내 것이면 null */
   ownerUserId: number | null
-  /** 넣거나 고칠 것. 페어에 이미 있으면 itemId(fair_book_id / fair_goods_id)가 있고 수량·샘플북·판매가만 고쳐요 */
+  /** 넣거나 고칠 것. 페어에 이미 있으면 itemId(fair_book_id / fair_goods_id)가 있고 수량·샘플·판매가만 고쳐요 */
   upsert: { kind: FairItemKind; refId: number; itemId: number | null; brought: number; sample: number; unitPrice: number }[]
   /** 뺄 것 (fair_book_id / fair_goods_id) */
   remove: { kind: FairItemKind; itemId: number }[]

@@ -19,11 +19,13 @@ import { groupInPlace } from './sellGroups'
  * 내 책·굿즈 고르기(/fairs/:fairId/bring): 체크하고 가져갈 수량·판매가를 적어요.
  * "샘플북도 가져감"을 켜면 책마다 샘플북 권수도 적어요. 샘플북은 팔지 않고 내 재고에서 빠져요.
  * 2026-12-07 사용자: "페어에서도 샘플북 체크할수 있게", "샘플북 재고에서 빼야지"
+ * 굿즈도 "샘플도 가져감"을 켜면 굿즈마다 샘플(전시용) 개수를 적어요. 샘플북과 똑같이 팔지 않고 내 재고에서 빠져요.
+ * 2026-12-12 사용자: "굿즈도 샘플로 뺄수있게하자"
  * 책·굿즈마다 "사면 증정"을 붙일 수 있어요: 1개 팔릴 때마다 같이 나가는 책·굿즈와 개수. 여러 개 붙여도 돼요.
  * 2026-12-08 사용자: "이거를 사면 굿즈증정이 있단말이야", "여러개일수도 있으니까 열어놔", "책/굿즈 둘다"
  * 같은 카테고리 굿즈(예: 엽서 4종)는 묶음으로 보여 줘요. 묶음을 체크하면 4종이 같이 체크돼요(BringGroup).
  *
- * 팀장은 ?owner=가입자ID로 팀원이 넣은 것도 고쳐요(수량·샘플북·판매가·사면 증정, 빼기). 새로 넣기는 주인만 해요.
+ * 팀장은 ?owner=가입자ID로 팀원이 넣은 것도 고쳐요(수량·샘플·판매가·사면 증정, 빼기). 새로 넣기는 주인만 해요.
  * 2026-12-10 사용자: "팀장은 다 수정할수 있게"
  */
 export function BringPage() {
@@ -163,15 +165,22 @@ function BringForm({
   const [rows, setRows] = useState(initialRows)
   // 처음 사면 증정 (바뀌었을 때만 저장해요)
   const [initialGifts] = useState(() => JSON.stringify(giftList(rows)))
-  // 이 사람 것 중 샘플북이 있으면 켜 둬요 (팀원 샘플북 때문에 켜지면 내 책마다 샘플북 1권이 저장돼요)
-  const [withSample, setWithSample] = useState(() => initialRows.some((r) => (r.existing?.sample ?? 0) > 0))
+  // 이 사람 것 중 샘플이 있으면 켜 둬요. 책(샘플북)과 굿즈(샘플)는 따로 켜요.
+  // (팀원 샘플 때문에 켜지면 내 것마다 샘플 1개가 저장돼요)
+  const hasSample = (kind: FairItemKind) => initialRows.some((r) => r.kind === kind && (r.existing?.sample ?? 0) > 0)
+  const [withBookSample, setWithBookSample] = useState(() => hasSample('book'))
+  const [withGoodsSample, setWithGoodsSample] = useState(() => hasSample('goods'))
   const [error, setError] = useState<string | null>(null)
   const back = `/fairs/${fair.fairId}`
 
   const chosen = rows.filter((r) => r.checked)
   const totalBrought = chosen.reduce((sum, r) => sum + r.brought, 0)
-  const sampleOf = (r: PickRow) => (withSample && r.kind === 'book' ? r.sample : 0)
-  const totalSample = chosen.reduce((sum, r) => sum + sampleOf(r), 0)
+  const sampleOn = (kind: FairItemKind) => (kind === 'book' ? withBookSample : withGoodsSample)
+  const sampleOf = (r: PickRow) => (sampleOn(r.kind) ? r.sample : 0)
+  const sampleTotal = (kind: FairItemKind) =>
+    chosen.filter((r) => r.kind === kind).reduce((sum, r) => sum + sampleOf(r), 0)
+  const totalBookSample = sampleTotal('book')
+  const totalGoodsSample = sampleTotal('goods')
 
   const update = (key: string, patch: Partial<PickRow>) =>
     setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -194,7 +203,8 @@ function BringForm({
         return setError(`${r.name}: 판매가는 0 이상의 숫자로 적어 주세요.`)
       if (r.brought < 1) return setError(`${r.name}: 가져갈 수량은 1개 이상이에요.`)
       const sample = sampleOf(r)
-      if (!Number.isInteger(sample) || sample < 0) return setError(`${r.name}: 샘플북은 0권 이상이에요.`)
+      if (!Number.isInteger(sample) || sample < 0)
+        return setError(`${r.name}: ${r.kind === 'book' ? '샘플북은 0권' : '샘플은 0개'} 이상이에요.`)
       const changed =
         !r.existing || r.existing.brought !== r.brought || r.existing.sample !== sample || r.existing.unitPrice !== unitPrice
       if (changed)
@@ -229,7 +239,7 @@ function BringForm({
             <h2 className="section-title">{owner ? `${owner.nickname} 책` : '내 책'}</h2>
             {bookRows.length > 0 && (
               <label className="check-pill">
-                <input type="checkbox" checked={withSample} onChange={(e) => setWithSample(e.target.checked)} />
+                <input type="checkbox" checked={withBookSample} onChange={(e) => setWithBookSample(e.target.checked)} />
                 샘플북도 가져감
               </label>
             )}
@@ -249,7 +259,7 @@ function BringForm({
               <PickRowView
                 key={r.key}
                 row={r}
-                withSample={withSample}
+                withSample={withBookSample}
                 targets={chosen}
                 onChange={(patch) => update(r.key, patch)}
               />
@@ -258,9 +268,15 @@ function BringForm({
         </section>
 
         <section className="card form" style={{ gap: 0 }}>
-          <h2 className="section-title" style={{ marginBottom: 4 }}>
-            {owner ? `${owner.nickname} 굿즈` : '내 굿즈'}
-          </h2>
+          <div className="section-head" style={{ marginBottom: 4 }}>
+            <h2 className="section-title">{owner ? `${owner.nickname} 굿즈` : '내 굿즈'}</h2>
+            {goodsRows.length > 0 && (
+              <label className="check-pill">
+                <input type="checkbox" checked={withGoodsSample} onChange={(e) => setWithGoodsSample(e.target.checked)} />
+                샘플도 가져감
+              </label>
+            )}
+          </div>
           {goodsRows.length === 0 ? (
             <p className="muted" style={{ fontSize: 14 }}>
               {owner ? (
@@ -278,6 +294,7 @@ function BringForm({
                   key={`group-${g.category}`}
                   category={g.category}
                   rows={g.items}
+                  withSample={withGoodsSample}
                   targets={chosen}
                   onChange={updateMany}
                 />
@@ -285,7 +302,7 @@ function BringForm({
                 <PickRowView
                   key={g.item.key}
                   row={g.item}
-                  withSample={false}
+                  withSample={withGoodsSample}
                   targets={chosen}
                   onChange={(patch) => update(g.item.key, patch)}
                 />
@@ -303,10 +320,16 @@ function BringForm({
           <div className="summary">
             <span>
               {chosen.length}가지 · <strong>{num(totalBrought)}</strong>개
-              {totalSample > 0 && (
+              {totalBookSample > 0 && (
                 <>
                   {' '}
-                  · 샘플북 <strong>{num(totalSample)}</strong>권
+                  · 샘플북 <strong>{num(totalBookSample)}</strong>권
+                </>
+              )}
+              {totalGoodsSample > 0 && (
+                <>
+                  {' '}
+                  · 샘플 <strong>{num(totalGoodsSample)}</strong>개
                 </>
               )}
             </span>
@@ -342,7 +365,7 @@ function PickRowView({
   onChange,
 }: {
   row: PickRow
-  /** 샘플북 칸을 보여 줄지 (책 + "샘플북도 가져감") */
+  /** 샘플 칸을 보여 줄지 (책은 "샘플북도 가져감", 굿즈는 "샘플도 가져감") */
   withSample: boolean
   /** 증정으로 줄 수 있는 것: 체크한 줄 */
   targets: PickRow[]
@@ -351,7 +374,7 @@ function PickRowView({
   // 판 것 + 증정한 것 (이보다 적게 가져갈 수는 없어요)
   const sold = usedOf(row)
   const locked = sold > 0 // 팔리거나 증정한 기록이 있으면 뺄 수 없어요
-  // 내 재고에는 이미 판 것과 저장해 둔 샘플북이 빠져 있어요. 더 가져갈 것만 비교해요.
+  // 내 재고에는 이미 판 것과 저장해 둔 샘플이 빠져 있어요. 더 가져갈 것만 비교해요.
   const need = Math.max(0, row.brought - sold) + (withSample ? row.sample : 0) - (row.existing?.sample ?? 0)
   const over = row.stock !== null && need > row.stock
   const checkId = `pick-${row.key}`
@@ -428,9 +451,15 @@ function PickRowView({
       {row.checked && withSample && (
         <div className="pick-body">
           <span className="muted" style={{ fontSize: 13 }}>
-            샘플북 <span style={{ fontSize: 12 }}>· 팔지 않고 내 재고에서 빠져요</span>
+            {row.kind === 'book' ? '샘플북' : '샘플'}{' '}
+            <span style={{ fontSize: 12 }}>· {row.kind === 'book' ? '' : '전시용, '}팔지 않고 내 재고에서 빠져요</span>
           </span>
-          <Stepper label={`${row.name} 샘플북`} min={0} value={row.sample} onChange={(sample) => onChange({ sample })} />
+          <Stepper
+            label={`${row.name} ${row.kind === 'book' ? '샘플북' : '샘플'}`}
+            min={0}
+            value={row.sample}
+            onChange={(sample) => onChange({ sample })}
+          />
         </div>
       )}
     </div>

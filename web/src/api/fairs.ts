@@ -72,7 +72,7 @@ export async function getFair(fairId: number): Promise<FairDetail> {
       .select(
         `${LIST_COLUMNS}, memo,
          books:fair_books(fair_book_id, book_id, brought_quantity, sold_quantity, gift_quantity, sample_quantity, unit_price, books(title, cover_path, user_id, users(nickname))),
-         goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, unit_price, goods(name, photo_path, category, user_id, users(nickname))),
+         goods:fair_goods(fair_goods_id, goods_id, brought_quantity, sold_quantity, gift_quantity, sample_quantity, unit_price, goods(name, photo_path, category, user_id, users(nickname))),
          sales:fair_sales(count),
          gift_rules:fair_gift_rules(fair_gift_rule_id, fair_book_id, fair_goods_id, gift_fair_book_id, gift_fair_goods_id, quantity)`,
       )
@@ -112,7 +112,7 @@ export async function getFair(fairId: number): Promise<FairDetail> {
       brought: g.brought_quantity,
       sold: g.sold_quantity,
       gift: g.gift_quantity,
-      sample: 0,
+      sample: g.sample_quantity,
       unitPrice: g.unit_price,
     })),
   ]
@@ -187,7 +187,7 @@ export async function deleteFair(fairId: number): Promise<void> {
 
 /**
  * 책·굿즈 고르기 저장 (내 것, 또는 팀장이 고치는 팀원 것).
- * 이미 넣은 것은 id로 가져갈 수량·샘플북·판매가만 고쳐요(판 수량은 그대로). 새로 넣는 것은 내 것만 돼요.
+ * 이미 넣은 것은 id로 가져갈 수량·샘플(책은 샘플북)·판매가만 고쳐요(판 수량은 그대로). 새로 넣는 것은 내 것만 돼요.
  * 뺄 것은 지워요. 주인이나 팀장이 아니면 DB가 막아요.
  */
 export async function saveFairItems({ fairId, ownerUserId, upsert, remove, gifts }: FairItemsSave): Promise<void> {
@@ -204,7 +204,13 @@ export async function saveFairItems({ fairId, ownerUserId, upsert, remove, gifts
     }))
   const goodsRows = added
     .filter((i) => i.kind === 'goods')
-    .map((i) => ({ fair_id: fairId, goods_id: i.refId, brought_quantity: i.brought, unit_price: i.unitPrice }))
+    .map((i) => ({
+      fair_id: fairId,
+      goods_id: i.refId,
+      brought_quantity: i.brought,
+      sample_quantity: i.sample,
+      unit_price: i.unitPrice,
+    }))
   const removeBookIds = remove.filter((i) => i.kind === 'book').map((i) => i.itemId)
   const removeGoodsIds = remove.filter((i) => i.kind === 'goods').map((i) => i.itemId)
 
@@ -223,7 +229,7 @@ export async function saveFairItems({ fairId, ownerUserId, upsert, remove, gifts
             .select('fair_book_id')
         : supabase
             .from('fair_goods')
-            .update({ brought_quantity: i.brought, unit_price: i.unitPrice })
+            .update({ brought_quantity: i.brought, sample_quantity: i.sample, unit_price: i.unitPrice })
             .eq('fair_goods_id', i.itemId as number)
             .select('fair_goods_id'),
     ),

@@ -17,7 +17,7 @@ export interface PickRow {
   existing: FairItem | null
   checked: boolean
   brought: number
-  /** 샘플북 권수 (책만). "샘플북도 가져감"을 켰을 때만 저장해요 */
+  /** 샘플 수 (책은 샘플북 권수, 굿즈는 전시용 개수). "샘플북도 가져감"·"샘플도 가져감"을 켰을 때만 저장해요 */
   sample: number
   price: string
   /** 사면 증정: 같이 주는 줄(다른 줄의 key)과 1개당 개수 */
